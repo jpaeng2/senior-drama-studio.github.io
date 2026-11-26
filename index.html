@@ -1,0 +1,3225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>시니어 숏드라마 자동화 스튜디오</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0f1117;
+      color: #f3f4f6;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    button, label, a, select {
+      touch-action: manipulation;
+    }
+    @media (pointer: coarse) {
+      input[type="text"], input[type="password"], textarea, select {
+        font-size: 16px !important;
+      }
+      button, label.cursor-pointer {
+        min-height: 40px;
+      }
+    }
+    .glass-panel {
+      background: #171a23;
+      border: 1px solid #262b38;
+    }
+    .studio-input {
+      background: #0f1117;
+      border: 1px solid #2e3446;
+      color: #f9fafb;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .studio-input:focus {
+      outline: none;
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+    }
+    .tab-btn.active {
+      background: #f59e0b;
+      color: #111827;
+      font-weight: 700;
+    }
+    .scene-card.selected {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .phone-frame {
+      aspect-ratio: 9 / 16;
+      max-height: min(540px, 68vh);
+      max-width: 100%;
+      width: auto;
+      margin: 0 auto;
+      border-radius: 24px;
+      border: 6px solid #262b38;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      background: #000;
+      position: relative;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e3446;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b5563;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Studio Header -->
+  <header class="border-b border-[#262b38] bg-[#141720] sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <i data-lucide="clapperboard" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white leading-tight">시니어 숏드라마 자동화 스튜디오</h1>
+          <p class="text-xs text-slate-400">캐릭터 대사형 드라마 기획 · Google Flow 립싱크 연동 · 시니어 자막 자동 편집</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-save-project" type="button" class="px-3 py-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+          <i data-lucide="save" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>프로젝트 저장</span>
+        </button>
+        <label class="px-3 py-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-xs font-medium text-slate-200 flex items-center gap-1.5 cursor-pointer transition">
+          <i data-lucide="folder-open" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>불러오기</span>
+          <input id="input-load-project" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="btn-quick-generate" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition shadow-lg shadow-amber-500/20">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>새 에피소드 자동 생성</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left / Center Workspace (8 cols on desktop) -->
+    <section class="lg:col-span-8 flex flex-col gap-4 min-w-0">
+      <!-- Workflow Navigation Tabs -->
+      <div class="glass-panel rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <button type="button" data-tab="plan" class="tab-btn active py-2.5 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-300 hover:text-white">
+          <i data-lucide="lightbulb" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">1. 자동 기획·대본</span>
+        </button>
+        <button type="button" data-tab="flow" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-300 hover:text-white">
+          <i data-lucide="clapperboard" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">2. Google Flow 연동</span>
+        </button>
+        <button type="button" data-tab="edit" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-300 hover:text-white">
+          <i data-lucide="film" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">3. 씬·자막 편집</span>
+        </button>
+        <button type="button" data-tab="export" class="tab-btn py-2.5 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-300 hover:text-white">
+          <i data-lucide="rocket" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">4. 자동화 내보내기</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: PLANNING AUTOMATION -->
+      <div id="panel-plan" class="flex flex-col gap-4">
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <i data-lucide="wand-2" class="w-4 h-4 text-amber-400"></i>
+                시니어 맞춤 쇼츠 기획 자동화 엔진
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">주제와 감정선만 고르면 3초 후킹 제목, 4단계 기승전결 대본, 이미지 프롬프트, 업로드 SEO까지 일괄 생성합니다.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">시니어 특화 알고리즘 구조</span>
+          </div>
+
+          <!-- Genre Presets -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-2">인기 시니어 드라마 포맷 선택</label>
+            <div id="genre-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <!-- Custom Topic & Settings -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="sm:col-span-2">
+              <label for="input-topic" class="block text-xs font-semibold text-slate-300 mb-1.5">핵심 소재 / 갈등 키워드 (직접 입력 시 대본에 자동 반영)</label>
+              <input id="input-topic" type="text" class="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm" placeholder="예: 아들 몰래 숨겨둔 낡은 봉투, 며느리가 연 순간" />
+            </div>
+            <div>
+              <label for="input-channel" class="block text-xs font-semibold text-slate-300 mb-1.5">채널명 (영상 워터마크 및 엔딩 멘트 반영)</label>
+              <input id="input-channel" type="text" class="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm" value="황혼극장 TV" />
+            </div>
+            <div>
+              <label for="select-tone" class="block text-xs font-semibold text-slate-300 mb-1.5">감정선 · 연출 톤</label>
+              <select id="select-tone" class="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm">
+                <option value="warm">따뜻한 가족 감동 · 눈물 반전</option>
+                <option value="cider">통쾌한 사이다 · 반전 참교육</option>
+                <option value="nostalgia">잔잔한 황혼 여운 · 인생 명언</option>
+                <option value="health">신뢰감 있는 노후 지혜 · 실용 사연</option>
+              </select>
+            </div>
+            <div>
+              <label for="select-age" class="block text-xs font-semibold text-slate-300 mb-1.5">주 시청 연령대</label>
+              <select id="select-age" class="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm">
+                <option value="60s">60대 (속도 0.92x · 자막 54px 권장)</option>
+                <option value="70s" selected>65~75세 (속도 0.88x · 자막 58px 권장)</option>
+                <option value="80s">75세 이상 (속도 0.82x · 초대형 64px 권장)</option>
+              </select>
+            </div>
+            <div>
+              <label for="select-duration" class="block text-xs font-semibold text-slate-300 mb-1.5">목표 쇼츠 길이</label>
+              <select id="select-duration" class="studio-input w-full rounded-xl px-3.5 py-2.5 text-sm">
+                <option value="32">핵심 압축형 (약 32초 · 4씬)</option>
+                <option value="44" selected>표준 몰입형 (약 44초 · 4씬)</option>
+                <option value="56">깊은 사연형 (약 56초 · 4씬)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#262b38]">
+            <p class="text-xs text-slate-400">생성 즉시 우측 9:16 프리뷰와 타임라인 편집기에 자동 반영됩니다.</p>
+            <button id="btn-generate-episode" type="button" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center gap-2 transition shadow-lg shadow-amber-500/20">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>기획 · 대본 · 컷 일괄 자동 생성</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Generated Hook Titles & YouTube SEO Card -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="flame" class="w-4 h-4 text-rose-400"></i>
+              자동 생성된 3초 후킹 제목 후보 (클릭 시 상단 배너 즉시 적용)
+            </h3>
+            <button id="btn-copy-seo" type="button" class="px-3 py-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>유튜브 업로드 SEO 전체 복사</span>
+            </button>
+          </div>
+
+          <div id="hook-candidates" class="grid grid-cols-1 gap-2"></div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#262b38]">
+            <div class="bg-[#0f1117] border border-[#262b38] rounded-xl p-3.5">
+              <div class="text-xs font-semibold text-amber-400 mb-1.5">추천 해시태그 & 키워드</div>
+              <div id="seo-hashtags" class="text-xs text-slate-300 leading-relaxed break-words"></div>
+            </div>
+            <div class="bg-[#0f1117] border border-[#262b38] rounded-xl p-3.5">
+              <div class="text-xs font-semibold text-emerald-400 mb-1.5">시니어 댓글 유도 고정 댓글</div>
+              <div id="seo-comment" class="text-xs text-slate-300 leading-relaxed"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: GOOGLE FLOW INTEGRATION -->
+      <div id="panel-flow" class="hidden flex-col gap-4">
+        <!-- Flow Bridge Header -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-bold text-white">Google Flow (Veo 3.1) 양방향 연동 스튜디오</h2>
+                <span class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-bold">9:16 네이티브</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                기획된 대본을 Google Flow의 <strong class="text-slate-200">Ingredients(재료)</strong>·<strong class="text-slate-200">Veo 3.1 씬빌더</strong> 전용 프롬프트로 자동 변환하고, Flow에서 생성한 <strong class="text-slate-200">.mp4 클립</strong>을 불러와 시니어 자막·성우·배너를 자동 합성합니다.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="https://flow.google.com/" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition shadow-lg shadow-sky-500/20">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span>Google Flow 열기</span>
+              </a>
+              <label class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                <span>Flow 클립(.mp4) 일괄 불러오기</span>
+                <input id="input-flow-bulk" type="file" accept="video/mp4,video/webm,video/quicktime" multiple class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Flow Global Options Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#262b38]">
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+              <input id="chk-flow-audio" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
+              <span>Flow 원본 오디오(Veo 3.1 배경음·대사) 유지</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-copy-all-flow" type="button" class="px-3 py-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5 text-sky-400"></i>
+                <span>전체 Flow 프롬프트 복사</span>
+              </button>
+              <button id="btn-export-flow-json" type="button" class="px-3 py-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+                <i data-lucide="file-json" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Flow 스토리보드(.json) 저장</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-Generate & Auto-Import Engine -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3.5 border border-sky-500/35 bg-[#151a26]">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+                원클릭 자동 영상 생성 & 스튜디오 가져오기
+              </h3>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                Google Flow 계정 자동화 봇(Playwright)으로 <code class="text-sky-300">flow.google.com</code>에서 전 씬을 자동 생성·저장하거나, Gemini API 키로 스튜디오 안에서 바로 영상을 생성해 씬에 자동 연결합니다.
+              </p>
+            </div>
+            <span id="auto-gen-status-badge" class="px-2.5 py-1 rounded-full bg-[#0f1117] border border-[#2e3446] text-[11px] font-semibold text-slate-300">대기 중</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-5">
+              <label for="input-gemini-key" class="block text-[11px] font-semibold text-slate-300 mb-1">Gemini API 키 (직접 생성 시 입력 · 브라우저 메모리만 사용)</label>
+              <input id="input-gemini-key" type="password" class="studio-input w-full rounded-xl px-3 py-2 text-xs" placeholder="AIzaSy... (미입력 시 모의 생성 테스트 가능)" />
+            </div>
+            <div class="md:col-span-3">
+              <label for="select-api-model" class="block text-[11px] font-semibold text-slate-300 mb-1">영상 생성 모델</label>
+              <select id="select-api-model" class="studio-input w-full rounded-xl px-2.5 py-2 text-xs">
+                <option value="gemini-omni-1.2-flash">Gemini Omni 1.2 Flash (최신)</option>
+                <option value="veo-3.1-generate-001">Veo 3.1 GA (Vertex/엔터프라이즈)</option>
+              </select>
+            </div>
+            <div class="md:col-span-4 flex gap-2">
+              <button id="btn-auto-gen-all" type="button" class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>전체 씬 자동 생성·가져오기</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar & Status Log -->
+          <div id="auto-gen-progress-wrap" class="hidden flex-col gap-1.5 bg-[#0f1117] border border-[#262b38] rounded-xl p-3">
+            <div class="flex items-center justify-between text-[11px]">
+              <span id="auto-gen-progress-text" class="text-sky-300 font-semibold">준비 중...</span>
+              <span id="auto-gen-progress-pct" class="font-mono text-amber-400">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[#1f2433] overflow-hidden">
+              <div id="auto-gen-progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Local Flow Browser Auto-Bot & Auto-Folder Import -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#262b38]">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-download-flow-bot" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-bold flex items-center gap-1.5 transition">
+                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                <span>Flow 브라우저 자동 생성 봇(.py) 다운로드</span>
+              </button>
+              <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                <i data-lucide="folder-input" class="w-3.5 h-3.5"></i>
+                <span id="label-flow-folder">Flow 출력 폴더/파일 자동 매칭</span>
+                <input id="input-flow-folder" type="file" accept="video/mp4,video/webm,video/quicktime" multiple class="hidden" />
+              </label>
+            </div>
+            <span class="text-[11px] text-slate-400">폴더 내 <code class="text-slate-300">flow_scene_1.mp4</code>~N 자동 매칭</span>
+          </div>
+        </div>
+
+        <!-- Step A: Flow Ingredients (Character & Prop Consistency) -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-amber-400"></i>
+                STEP 1. Flow 재료(Ingredients) 등록 — 캐릭터·소품 일관성 고정
+              </h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Google Flow의 <span class="text-slate-200 font-semibold">Ingredients to Video</span>에 아래 재료를 먼저 등록하면 모든 씬에서 주인공 얼굴과 의상이 일관되게 유지됩니다.</p>
+            </div>
+          </div>
+          <div id="flow-ingredients-list" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Step B: Per-Scene Flow SceneBuilder Board & MP4 Clip Importer -->
+        <div class="glass-panel rounded-2xl p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="clapperboard" class="w-4 h-4 text-sky-400"></i>
+                STEP 2. 씬별 Flow Veo 3.1 프롬프트 & 생성 클립(.mp4) 연결
+              </h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">각 씬 프롬프트를 복사해 Flow에서 생성한 뒤, 다운로드한 .mp4 파일을 해당 씬에 연결하면 우측 9:16 프리뷰에 즉시 합성됩니다.</p>
+            </div>
+            <span id="flow-linked-count" class="px-2.5 py-1 rounded-full bg-[#0f1117] border border-[#2e3446] text-[11px] font-semibold text-sky-300">연결된 Flow 영상: 0 / 4씬</span>
+          </div>
+          <div id="flow-scene-board" class="flex flex-col gap-3"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: SCENE & TIMELINE EDITOR -->
+      <div id="panel-edit" class="hidden flex-col gap-4">
+        <!-- Global Senior-Friendly Style Controls -->
+        <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
+              시니어 맞춤 글로벌 편집 프리셋 (전체 씬 일괄 적용)
+            </h2>
+            <button id="btn-auto-timing" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span>대사 길이 기반 컷 시간 자동 맞춤</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label for="select-sub-style" class="block text-xs text-slate-400 mb-1">자막 스타일</label>
+              <select id="select-sub-style" class="studio-input w-full rounded-lg px-2.5 py-2 text-xs">
+                <option value="senior-yellow">시니어 고대비 노랑 (추천)</option>
+                <option value="cinema-white">시네마 화이트 깔끔형</option>
+                <option value="warm-card">따뜻한 크림 카드형</option>
+              </select>
+            </div>
+            <div>
+              <label for="range-font-size" class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>자막 크기</span>
+                <span id="label-font-size" class="text-amber-400 font-semibold">56px</span>
+              </label>
+              <input id="range-font-size" type="range" min="40" max="72" step="2" value="56" class="w-full accent-amber-500 mt-1.5" />
+            </div>
+            <div>
+              <label for="select-bgm" class="block text-xs text-slate-400 mb-1">자동 감성 BGM (내장 신스)</label>
+              <select id="select-bgm" class="studio-input w-full rounded-lg px-2.5 py-2 text-xs">
+                <option value="piano">따뜻한 감동 피아노</option>
+                <option value="strings">잔잔한 현악 여운</option>
+                <option value="tension">긴장감 있는 반전 도입</option>
+                <option value="none">BGM 끄기</option>
+              </select>
+            </div>
+            <div>
+              <label for="range-tts-rate" class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>성우(TTS) 속도</span>
+                <span id="label-tts-rate" class="text-amber-400 font-semibold">0.88x</span>
+              </label>
+              <input id="range-tts-rate" type="range" min="0.7" max="1.15" step="0.02" value="0.88" class="w-full accent-amber-500 mt-1.5" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-[#262b38]">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="chk-top-banner" type="checkbox" checked class="accent-amber-500 w-4 h-4 rounded" />
+              <span>상단 고정 후킹 제목 배너 표시</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="chk-speaker-tag" type="checkbox" checked class="accent-amber-500 w-4 h-4 rounded" />
+              <span>화자 이름표 표시 (드라마 대화형)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input id="chk-tts-enabled" type="checkbox" checked class="accent-amber-500 w-4 h-4 rounded" />
+              <span>미리보기 시 캐릭터별 대사(TTS) 재생</span>
+            </label>
+            <div class="flex-1 min-w-[200px]">
+              <input id="input-banner-text" type="text" class="studio-input w-full rounded-lg px-3 py-1.5 text-xs" placeholder="상단 고정 후킹 제목" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Timeline Strip -->
+        <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-white">타임라인 트랙</span>
+              <span id="timeline-total-badge" class="px-2 py-0.5 rounded bg-[#0f1117] border border-[#2e3446] text-[11px] text-amber-400 font-mono">총 44.0초 · 4씬</span>
+            </div>
+            <button id="btn-add-scene" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>씬 추가</span>
+            </button>
+          </div>
+          <div id="timeline-bar" class="flex gap-1.5 w-full overflow-x-auto pb-1"></div>
+        </div>
+
+        <!-- Scene List + Active Scene Editor -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <!-- Scene List -->
+          <div class="md:col-span-5 glass-panel rounded-2xl p-3.5 flex flex-col gap-2 max-h-[480px] overflow-y-auto">
+            <div class="text-xs font-bold text-slate-300 px-1 mb-1">씬 목록 (클릭하여 편집)</div>
+            <div id="scene-list" class="flex flex-col gap-2"></div>
+          </div>
+
+          <!-- Selected Scene Inspector -->
+          <div class="md:col-span-7 glass-panel rounded-2xl p-4 flex flex-col gap-3.5">
+            <div class="flex items-center justify-between border-b border-[#262b38] pb-2.5">
+              <div class="flex items-center gap-2">
+                <span id="editor-scene-badge" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-xs font-bold">씬 1</span>
+                <span class="text-sm font-bold text-white">상세 편집</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button id="btn-scene-up" type="button" title="위로 이동" class="p-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] text-slate-300 transition">
+                  <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btn-scene-down" type="button" title="아래로 이동" class="p-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] text-slate-300 transition">
+                  <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btn-scene-dup" type="button" title="씬 복제" class="p-1.5 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] text-slate-300 transition">
+                  <i data-lucide="copy-plus" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btn-scene-del" type="button" title="씬 삭제" class="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="edit-scene-role" class="block text-xs text-slate-400 mb-1">씬 역할 (기승전결)</label>
+                <input id="edit-scene-role" type="text" class="studio-input w-full rounded-lg px-3 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label for="edit-scene-duration" class="flex justify-between text-xs text-slate-400 mb-1">
+                  <span>재생 시간</span>
+                  <span id="label-scene-duration" class="text-amber-400 font-semibold">10초</span>
+                </label>
+                <input id="edit-scene-duration" type="range" min="3" max="20" step="1" class="w-full accent-amber-500 mt-1.5" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label for="edit-scene-speaker" class="block text-xs text-slate-400 mb-1">말하는 등장인물 (화자)</label>
+                <input id="edit-scene-speaker" type="text" class="studio-input w-full rounded-lg px-2.5 py-1.5 text-xs" placeholder="예: 시어머니" />
+              </div>
+              <div>
+                <label for="edit-scene-voice" class="block text-xs text-slate-400 mb-1">캐릭터 음성 톤</label>
+                <select id="edit-scene-voice" class="studio-input w-full rounded-lg px-2 py-1.5 text-xs">
+                  <option value="senior-female">60~70대 여성 (차분·깊은 톤)</option>
+                  <option value="adult-female">40대 여성 (또렷·감정 톤)</option>
+                  <option value="senior-male">60~70대 남성 (중후한 톤)</option>
+                  <option value="adult-male">30~40대 남성 (단호한 톤)</option>
+                </select>
+              </div>
+              <div>
+                <label for="edit-scene-emotion" class="block text-xs text-slate-400 mb-1">연기 감정 지시 (Flow 반영)</label>
+                <input id="edit-scene-emotion" type="text" class="studio-input w-full rounded-lg px-2.5 py-1.5 text-xs" placeholder="예: 먹먹하게, 눈물 글썽이며" />
+              </div>
+            </div>
+
+            <div>
+              <label for="edit-scene-subtitle" class="block text-xs text-slate-400 mb-1">등장인물 대사 (직접 발화 · 시니어 가독성 자동 줄바꿈)</label>
+              <textarea id="edit-scene-subtitle" rows="3" class="studio-input w-full rounded-xl px-3 py-2 text-sm leading-relaxed"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="edit-scene-motion" class="block text-xs text-slate-400 mb-1">카메라 모션 (자동 움직임)</label>
+                <select id="edit-scene-motion" class="studio-input w-full rounded-lg px-2.5 py-2 text-xs">
+                  <option value="zoom-in">부드러운 줌인 (몰입)</option>
+                  <option value="zoom-out">천천히 줌아웃 (여운)</option>
+                  <option value="pan-right">좌 → 우 천천히 패닝</option>
+                  <option value="pan-left">우 → 좌 천천히 패닝</option>
+                  <option value="static">정지 화면</option>
+                </select>
+              </div>
+              <div>
+                <label for="edit-scene-transition" class="block text-xs text-slate-400 mb-1">장면 전환 효과</label>
+                <select id="edit-scene-transition" class="studio-input w-full rounded-lg px-2.5 py-2 text-xs">
+                  <option value="fade">부드러운 페이드인</option>
+                  <option value="flash">감성 화이트 디졸브</option>
+                  <option value="cut">즉시 컷 전환</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Background Image Selector -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs text-slate-400">배경 이미지 선택 또는 내 이미지 업로드</label>
+                <label class="text-xs text-amber-400 hover:text-amber-300 font-semibold cursor-pointer flex items-center gap-1">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>이미지 / Flow 영상(.mp4) 업로드</span>
+                  <input id="input-scene-image" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" />
+                </label>
+              </div>
+              <div id="asset-gallery" class="grid grid-cols-4 gap-2"></div>
+            </div>
+
+            <!-- AI Image Prompt for this scene -->
+            <div class="bg-[#0f1117] border border-[#262b38] rounded-xl p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-semibold text-sky-400">AI 이미지/영상 생성용 프롬프트 (Sora · Runway · Midjourney)</span>
+                <button id="btn-copy-prompt" type="button" class="text-[11px] text-slate-300 hover:text-white flex items-center gap-1">
+                  <i data-lucide="copy" class="w-3 h-3"></i>
+                  <span>복사</span>
+                </button>
+              </div>
+              <textarea id="edit-scene-prompt" rows="2" class="w-full bg-transparent text-xs text-slate-300 focus:outline-none resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: EXPORT & AUTOMATION PIPELINE -->
+      <div id="panel-export" class="hidden flex-col gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Card 1: Browser Direct Video Render -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3">
+                <i data-lucide="video" class="w-5 h-5"></i>
+              </div>
+              <h3 class="text-base font-bold text-white">1. 브라우저 즉시 쇼츠 렌더링 (.webm)</h3>
+              <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                별도 프로그램 설치 없이 현재 9:16 캔버스 화면(카메라 모션, 시니어 초대형 자막, 상단 배너, 내장 BGM 포함)을 실시간 녹화하여 영상 파일로 즉시 다운로드합니다.
+              </p>
+            </div>
+            <button id="btn-export-video-tab" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <i data-lucide="clapperboard" class="w-4 h-4"></i>
+              <span>쇼츠 영상 즉시 렌더링 & 다운로드</span>
+            </button>
+          </div>
+
+          <!-- Card 2: SRT Subtitles -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-3">
+                <i data-lucide="captions" class="w-5 h-5"></i>
+              </div>
+              <h3 class="text-base font-bold text-white">2. 표준 자막 파일 내보내기 (.srt)</h3>
+              <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                모든 씬의 타임코드와 줄바꿈이 적용된 표준 SRT 자막 파일을 생성합니다. CapCut, Vrew, 프리미어 프로, 유튜브 스튜디오에 바로 불러올 수 있습니다.
+              </p>
+            </div>
+            <button id="btn-export-srt" type="button" class="w-full py-2.5 rounded-xl bg-[#1f2433] hover:bg-[#2a3145] border border-emerald-500/40 text-emerald-300 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>SRT 자막 파일 다운로드</span>
+            </button>
+          </div>
+
+          <!-- Card 3: AI Prompt Sheet -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-3">
+                <i data-lucide="image" class="w-5 h-5"></i>
+              </div>
+              <h3 class="text-base font-bold text-white">3. 씬별 AI 이미지·영상 프롬프트 시트</h3>
+              <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                전체 에피소드의 대본, 컷 시간, 영문 AI 이미지 프롬프트, 유튜브 SEO 패키지를 한 번에 정리된 텍스트 문서로 다운로드합니다.
+              </p>
+            </div>
+            <button id="btn-export-script" type="button" class="w-full py-2.5 rounded-xl bg-[#1f2433] hover:bg-[#2a3145] border border-sky-500/40 text-sky-300 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>기획안·대본·프롬프트 시트(.txt) 다운로드</span>
+            </button>
+          </div>
+
+          <!-- Card 4: Python + FFmpeg Local Automation Script -->
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 mb-3">
+                <i data-lucide="terminal" class="w-5 h-5"></i>
+              </div>
+              <h3 class="text-base font-bold text-white">4. 로컬 대량 자동화 Python 파이프라인 (.py)</h3>
+              <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                현재 에피소드 설정이 그대로 반영된 Python(Edge-TTS 한국어 성우 + FFmpeg 1080×1920 MP4 자동 합성) 자동화 코드를 생성해 내 PC에서 무제한 렌더링할 수 있습니다.
+              </p>
+            </div>
+            <button id="btn-export-python" type="button" class="w-full py-2.5 rounded-xl bg-[#1f2433] hover:bg-[#2a3145] border border-purple-500/40 text-purple-300 font-bold text-sm flex items-center justify-center gap-2 transition">
+              <i data-lucide="code-2" class="w-4 h-4"></i>
+              <span>자동화 Python 스크립트(.py) 다운로드</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Preview of Generated Python / SRT Output -->
+        <div class="glass-panel rounded-2xl p-4 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" data-codeview="srt" class="codeview-btn px-3 py-1 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">SRT 자막 미리보기</button>
+              <button type="button" data-codeview="python" class="codeview-btn px-3 py-1 rounded-lg bg-[#1f2433] text-slate-300 text-xs font-semibold">Python 자동화 코드 미리보기</button>
+            </div>
+            <button id="btn-copy-codeview" type="button" class="px-2.5 py-1 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] text-xs text-slate-200 flex items-center gap-1">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>복사</span>
+            </button>
+          </div>
+          <pre id="codeview-content" class="bg-[#0b0d12] border border-[#262b38] rounded-xl p-3.5 text-xs text-slate-300 font-mono overflow-x-auto max-h-64 whitespace-pre-wrap"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Persistent Panel: 9:16 Live Preview & Renderer (4 cols on desktop) -->
+    <aside class="lg:col-span-4 glass-panel rounded-2xl p-4 flex flex-col gap-3.5 lg:sticky lg:top-20">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-sm font-bold text-white">9:16 쇼츠 실시간 프리뷰</span>
+        </div>
+        <span id="preview-timecode" class="text-xs font-mono text-amber-400 bg-[#0f1117] px-2 py-0.5 rounded border border-[#262b38]">00:00 / 00:44</span>
+      </div>
+
+      <!-- 9:16 Vertical Canvas Frame -->
+      <div class="phone-frame">
+        <canvas id="preview-canvas" width="540" height="960" class="w-full h-full block"></canvas>
+        <!-- Recording Indicator -->
+        <div id="recording-overlay" class="hidden absolute top-3 left-3 right-3 bg-rose-600/95 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center justify-between shadow-lg">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+            <span>영상 렌더링 중...</span>
+          </div>
+          <span id="recording-percent" class="font-mono">0%</span>
+        </div>
+      </div>
+
+      <!-- Scrubber -->
+      <div class="flex flex-col gap-1">
+        <input id="preview-scrubber" type="range" min="0" max="100" value="0" step="0.1" class="w-full accent-amber-500" />
+        <div class="flex justify-between text-[11px] text-slate-400">
+          <span id="preview-scene-label">씬 1 · 도입 후킹</span>
+          <span>1080×1920 비율 (9:16)</span>
+        </div>
+      </div>
+
+      <!-- Transport Controls -->
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-reset-play" type="button" class="py-2 rounded-xl bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>처음으로</span>
+        </button>
+        <button id="btn-toggle-play" type="button" class="col-span-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span id="label-play-btn">전체 자동 미리보기</span>
+        </button>
+      </div>
+
+      <!-- Direct Render Button -->
+      <button id="btn-render-video" type="button" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition shadow-lg shadow-rose-600/20">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span id="label-render-btn">쇼츠 영상(MP4/WebM) 원클릭 자동 렌더링</span>
+      </button>
+      <p class="text-[11px] text-slate-400 text-center leading-snug">
+        미리보기 재생 시 한국어 성우(TTS)와 감성 BGM이 함께 재생되며, 렌더링 시 영상과 내장 BGM이 자동 합성됩니다.
+      </p>
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. BUILT-IN VISUAL ASSETS (9:16 K-Drama Stills)
+    // =========================================================================
+    const BUILTIN_ASSETS = [
+      {
+        id: 'scene1',
+        label: '거실·낡은 봉투',
+        src: "assets/scene1.jpg"
+      },
+      {
+        id: 'scene2',
+        label: '식탁·편지 눈물',
+        src: "assets/scene2.jpg"
+      },
+      {
+        id: 'scene3',
+        label: '화해·맞잡은 손',
+        src: "assets/scene3.jpg"
+      },
+      {
+        id: 'scene4',
+        label: '가을 공원·여운',
+        src: "assets/scene4.jpg"
+      }
+    ];
+
+    // =========================================================================
+    // 2. SENIOR SHORT-DRAMA GENRE TEMPLATES & PLANNING ENGINE
+    // =========================================================================
+    const GENRE_PRESETS = [
+      {
+        id: 'family-twist',
+        name: '고부·가족 감동 반전',
+        badge: '조회수 효자',
+        desc: '시어머니와 며느리의 진심이 직접 대사로 오가는 눈물의 가족 드라마',
+        defaultTopic: '아들 몰래 숨겨둔 낡은 봉투, 며느리가 연 순간',
+        tone: 'warm',
+        bgm: 'piano',
+        hooks: [
+          '아들 몰래 숨긴 낡은 봉투, 며느리가 연 순간 눈물바다',
+          '시어머니 장롱 깊숙이 있던 노란 봉투의 충격적인 정체',
+          '10년간 말 안 하던 시어머니가 며느리에게 남긴 마지막 선물'
+        ],
+        hashtags: '#시니어드라마 #가족사연 #감동실화 #고부갈등 #며느리 #효도 #인생이야기 #쇼츠드라마',
+        pinnedComment: '두 분의 대사가 마음에 닿으셨다면 댓글로 "응원합니다" 한마디 남겨주세요! 여러분의 따뜻한 가족 이야기도 다음 드라마로 만들어 드립니다 ❤️',
+        scenes: [
+          {
+            role: '도입 후킹 (0~9초)',
+            duration: 9,
+            speaker: '시어머니',
+            voiceProfile: 'senior-female',
+            emotion: '조심스럽고 먹먹하게',
+            subtitle: '얘야... 이 낡은 봉투,\n아들한테는 절대 말하지 말고\n네가 꼭 챙겨두거라.',
+            motion: 'zoom-in',
+            transition: 'fade',
+            assetId: 'scene1',
+            prompt: 'Cinematic Korean drama medium close-up, elderly Korean mother in late 60s holding a worn paper envelope at a warm wooden living room table, looking down thoughtfully while speaking softly'
+          },
+          {
+            role: '갈등·전개 (9~21초)',
+            duration: 12,
+            speaker: '며느리',
+            voiceProfile: 'adult-female',
+            emotion: '놀라며 울먹이는 목소리로',
+            subtitle: '어머니... 이게 다 뭐예요?\n10년 동안 제 이름으로\n매달 적금을 부으셨단 말이에요?',
+            motion: 'pan-right',
+            transition: 'fade',
+            assetId: 'scene2',
+            prompt: 'Cinematic Korean drama medium close-up, 40s Korean daughter-in-law looking at an open handwritten letter next to a teacup on dining table, tears welling up as she speaks in disbelief'
+          },
+          {
+            role: '반전·클라이맥스 (21~34초)',
+            duration: 13,
+            speaker: '시어머니',
+            voiceProfile: 'senior-female',
+            emotion: '눈물을 글썽이며 따뜻하게',
+            subtitle: '아가, 그동안 표현 못 해서 미안하다.\n네가 우리 집에 와줘서\n내가 지난 10년을 버텼어.',
+            motion: 'zoom-in',
+            transition: 'flash',
+            assetId: 'scene3',
+            prompt: 'Cinematic Korean drama shot, elderly Korean mother and daughter-in-law holding hands warmly across a wooden table in golden afternoon sunlight, mother speaking warmly with gentle tears and smile'
+          },
+          {
+            role: '여운·엔딩 대사 (34~44초)',
+            duration: 10,
+            speaker: '시어머니',
+            voiceProfile: 'senior-female',
+            emotion: '평온하고 환하게 미소 지으며',
+            subtitle: '가족이란 게 별거 있나...\n서로 고맙다는 말 한마디면 충분하지.\n오늘도 따뜻한 하루 보내세요.',
+            motion: 'zoom-out',
+            transition: 'fade',
+            assetId: 'scene4',
+            prompt: 'Cinematic Korean drama shot, peaceful Korean autumn park path at golden hour sunset, smiling elderly Korean woman walking calmly and speaking gently toward camera with warm bokeh'
+          }
+        ]
+      },
+      {
+        id: 'cider-justice',
+        name: '통쾌한 사이다 반전',
+        badge: '댓글 폭발',
+        desc: '차분한 어르신의 한마디로 상황이 역전되는 통쾌한 대화형 드라마',
+        defaultTopic: '허름한 옷차림 할머니 무시한 직원, 1분 뒤 벌어진 일',
+        tone: 'cider',
+        bgm: 'tension',
+        hooks: [
+          '허름한 할머니 무시한 식당, 1분 뒤 사장님이 무릎 꿇은 이유',
+          '노약자석에서 호통치던 청년을 단 한마디로 제압한 어르신',
+          '낡은 가방 들고 온 할머니를 쫓아내려다 벌어진 역대급 반전'
+        ],
+        hashtags: '#사이다사연 #시니어쇼츠 #반전드라마 #참교육 #어르신지혜 #실화기반 #인생사이다',
+        pinnedComment: '할머니의 한마디가 통쾌하셨다면 좋아요 꾹 눌러주세요! 살면서 겪으신 속 시원한 순간을 댓글로 나눠주세요 👍',
+        scenes: [
+          {
+            role: '도입 후킹',
+            duration: 9,
+            speaker: '할머니',
+            voiceProfile: 'senior-female',
+            emotion: '차분하고 품위 있게',
+            subtitle: '아가씨, 옷이 좀 허름해서 미안하네.\n혹시 여기 사장님께\n이 편지 좀 전해줄 수 있을까?',
+            motion: 'zoom-in',
+            transition: 'fade',
+            assetId: 'scene1',
+            prompt: 'Cinematic Korean drama medium shot, dignified elderly Korean woman in simple cardigan holding a vintage envelope calmly at a wooden table, speaking with quiet poise'
+          },
+          {
+            role: '갈등 고조',
+            duration: 11,
+            speaker: '식당 사장',
+            voiceProfile: 'adult-female',
+            emotion: '충격받고 떨리는 목소리로',
+            subtitle: '잠시만요... 이 필체는!\n20년 전 우리 가게 보증금을\n대신 내주셨던 그 은인 어르신 맞으시죠?!',
+            motion: 'pan-left',
+            transition: 'cut',
+            assetId: 'scene2',
+            prompt: 'Cinematic Korean drama close-up, shocked Korean woman in 40s reading an old handwritten letter on a wooden table, gasping and speaking emotionally with teary eyes'
+          },
+          {
+            role: '사이다 반전',
+            duration: 13,
+            speaker: '식당 사장',
+            voiceProfile: 'adult-female',
+            emotion: '감사함에 눈물을 쏟으며',
+            subtitle: '어르신, 그동안 얼마나 찾았는지 몰라요!\n직원이 몰라보고 결례를 범했습니다.\n오늘부터 평생 저희가 모실게요!',
+            motion: 'zoom-in',
+            transition: 'flash',
+            assetId: 'scene3',
+            prompt: 'Cinematic Korean drama shot, emotional sunlit room, younger Korean woman gratefully holding elderly Korean woman hands across wooden table while speaking earnestly with tears of gratitude'
+          },
+          {
+            role: '교훈·엔딩 대사',
+            duration: 11,
+            speaker: '할머니',
+            voiceProfile: 'senior-female',
+            emotion: '인자하게 웃으며',
+            subtitle: '사람 귀한 줄 알고 베풀며 살면\n세월이 지나도 다 돌아오게 돼 있어.\n우리 모두 품격 있게 나이 들자고요.',
+            motion: 'zoom-out',
+            transition: 'fade',
+            assetId: 'scene4',
+            prompt: 'Cinematic Korean drama shot, dignified elderly Korean woman strolling peacefully through sunlit autumn park walkway, smiling warmly and speaking softly at golden hour'
+          }
+        ]
+      },
+      {
+        id: 'twilight-romance',
+        name: '황혼 로맨스·재회',
+        badge: '높은 완청률',
+        desc: '45년 만에 다시 만난 인연이 나누는 설레고 따뜻한 황혼의 대화',
+        defaultTopic: '45년 만에 동창회에서 만난 첫사랑이 건넨 쪽지',
+        tone: 'nostalgia',
+        bgm: 'strings',
+        hooks: [
+          '45년 만에 동창회에서 만난 첫사랑, 손에 쥐여준 낡은 쪽지',
+          '일흔 살에 찾아온 두 번째 봄, 기차역에서 들은 한마디',
+          '평생 간직한 흑백사진 한 장이 이어준 40년 만의 재회'
+        ],
+        hashtags: '#황혼로맨스 #첫사랑 #시니어감성 #인생2막 #동창회 #추억드라마 #70대공감',
+        pinnedComment: '문득 떠오르는 젊은 날의 소중한 인연이 있으신가요? 오늘 대사가 따뜻했다면 "좋아요"로 마음을 전해주세요 🍂',
+        scenes: [
+          {
+            role: '도입 후킹',
+            duration: 10,
+            speaker: '영숙 (68세)',
+            voiceProfile: 'senior-female',
+            emotion: '아련하고 설레는 목소리로',
+            subtitle: '45년 만에 나간 동창회에서...\n그 사람이 내 손에 이 낡은 봉투를\n말없이 쥐여주고 갔어.',
+            motion: 'zoom-in',
+            transition: 'fade',
+            assetId: 'scene1',
+            prompt: 'Cinematic Korean drama close-up, elderly Korean woman looking nostalgically at a vintage envelope by a sunlit window, speaking softly with nostalgic warmth'
+          },
+          {
+            role: '추억 전개',
+            duration: 11,
+            speaker: '딸',
+            voiceProfile: 'adult-female',
+            emotion: '깜짝 놀라며 다정하게',
+            subtitle: '엄마, 여기 뭐라고 적혀 있는지 봐요!\n"그때 못 한 말, 이제야 전한다.\n지금까지 잘 살아줘서 고맙다."래요!',
+            motion: 'pan-right',
+            transition: 'fade',
+            assetId: 'scene2',
+            prompt: 'Cinematic Korean drama shot, Korean daughter in 40s reading a handwritten letter next to a teacup on wooden table, smiling tearfully as she reads aloud'
+          },
+          {
+            role: '따뜻한 재회',
+            duration: 12,
+            speaker: '영숙 (68세)',
+            voiceProfile: 'senior-female',
+            emotion: '수줍게 웃으며 감동해서',
+            subtitle: '참... 세월이 그렇게 흘렀는데도\n글씨체가 하나도 안 변했네.\n남은 가을은 천천히 같이 걸어볼까 봐.',
+            motion: 'zoom-in',
+            transition: 'flash',
+            assetId: 'scene3',
+            prompt: 'Cinematic Korean drama shot, warm sunlit room with elderly Korean mother and daughter holding hands across tea table, laughing softly and speaking warmly'
+          },
+          {
+            role: '여운·엔딩 대사',
+            duration: 11,
+            speaker: '영숙 (68세)',
+            voiceProfile: 'senior-female',
+            emotion: '따뜻하고 희망차게',
+            subtitle: '인생에서 가장 아름다운 봄은\n바로 지금 우리가 걷고 있는 오늘이래요.\n당신의 오늘도 꼭 행복하시길 바랄게요.',
+            motion: 'zoom-out',
+            transition: 'fade',
+            assetId: 'scene4',
+            prompt: 'Cinematic Korean drama shot, peaceful elderly Korean woman smiling softly while walking along golden autumn park path, speaking warmly in sunset light'
+          }
+        ]
+      },
+      {
+        id: 'senior-wisdom',
+        name: '노후 지혜·건강 사연',
+        badge: '저장·공유 최다',
+        desc: '어르신과 자녀가 실제 대화하듯 나누는 실용적인 노후·건강 지혜 드라마',
+        defaultTopic: '80세에도 병원 안 가는 어르신이 매일 아침 지키는 습관',
+        tone: 'health',
+        bgm: 'piano',
+        hooks: [
+          '80세에도 약 한 알 안 먹는 어르신이 매일 아침 하는 단 1가지',
+          '의사 아들이 어머니께 절대 하지 말라고 신신당부한 아침 습관',
+          '은퇴 후 10년, 삶의 질을 완전히 바꾼 시니어의 저녁 루틴'
+        ],
+        hashtags: '#시니어건강 #노후지혜 #건강습관 #60대건강 #70대건강 #백세시대 #효도정보',
+        pinnedComment: '어머님 말씀처럼 오늘부터 꼭 실천해보고 싶으신 습관이 있다면 댓글에 "실천"이라고 남겨주세요! 🌿',
+        scenes: [
+          {
+            role: '도입 후킹',
+            duration: 9,
+            speaker: '어머니 (78세)',
+            voiceProfile: 'senior-female',
+            emotion: '여유롭고 정겹게',
+            subtitle: '다들 나보고 무슨 보약 먹냐고 묻는데,\n비싼 약보다 매일 아침 지키는\n딱 두 가지 습관이 전부란다.',
+            motion: 'zoom-in',
+            transition: 'fade',
+            assetId: 'scene1',
+            prompt: 'Cinematic Korean drama medium shot, healthy vibrant elderly Korean woman sitting by morning window light in cozy Korean home, speaking warmly and clearly'
+          },
+          {
+            role: '핵심 지혜 1',
+            duration: 12,
+            speaker: '딸',
+            voiceProfile: 'adult-female',
+            emotion: '흥미롭고 감탄하며',
+            subtitle: '어, 엄마! 눈 뜨자마자 미지근한 물 한 잔\n마시고 식탁에 앉아서 매일\n감사한 일 한 줄씩 적으시는 거 맞죠?',
+            motion: 'pan-right',
+            transition: 'fade',
+            assetId: 'scene2',
+            prompt: 'Cinematic Korean drama shot, Korean woman in 40s at bright dining table looking at warm herbal tea and a handwritten notebook in morning sunlight, speaking warmly'
+          },
+          {
+            role: '핵심 지혜 2',
+            duration: 12,
+            speaker: '어머니 (78세)',
+            voiceProfile: 'senior-female',
+            emotion: '다정하게 손을 잡으며',
+            subtitle: '그래, 마음이 먼저 웃어야\n몸도 따라 건강해지는 법이거든.\n그리고 오후엔 꼭 햇볕 쬐며 20분 걷기!',
+            motion: 'zoom-in',
+            transition: 'fade',
+            assetId: 'scene3',
+            prompt: 'Cinematic Korean drama shot, warm family moment sharing tea and smiles at sunlit wooden table in Korean home, elderly mother speaking kindly while holding daughter hands'
+          },
+          {
+            role: '실천 독려 엔딩',
+            duration: 11,
+            speaker: '어머니 (78세)',
+            voiceProfile: 'senior-female',
+            emotion: '활기차고 밝게',
+            subtitle: '우리 오늘부터 딱 물 한 잔,\n산책 20분만 같이 시작해 볼까요?\n주변 친구분께도 꼭 전해 주세요!',
+            motion: 'zoom-out',
+            transition: 'fade',
+            assetId: 'scene4',
+            prompt: 'Cinematic Korean drama shot, energetic smiling elderly Korean woman walking in sunlit autumn neighborhood park, speaking cheerfully to camera'
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE & FLOW INGREDIENTS
+    // =========================================================================
+    const imageCache = new Map();
+    const videoCache = new Map();
+
+    const FLOW_INGREDIENTS_BY_GENRE = {
+      'family-twist': [
+        {
+          type: '캐릭터 1 (주인공)',
+          name: '어머니 (60대 후반)',
+          prompt: 'Portrait reference of a kind Korean elderly woman in her late 60s, gentle silver-streaked hair tied neatly back, wearing a warm charcoal knit cardigan over a soft beige blouse, natural warm skin texture, cinematic K-drama lighting, clean studio background'
+        },
+        {
+          type: '캐릭터 2 (조연)',
+          name: '며느리 (40대 초반)',
+          prompt: 'Portrait reference of a warm Korean woman in her early 40s, shoulder-length dark brown hair, wearing a soft oatmeal knit sweater, expressive compassionate eyes, cinematic K-drama lighting, clean studio background'
+        },
+        {
+          type: '핵심 소품',
+          name: '낡은 노란 편지 봉투',
+          prompt: 'Close-up prop reference of a worn vintage Korean yellow paper envelope with creases and a handwritten letter inside, resting on a warm aged wooden table, soft cinematic lighting'
+        }
+      ],
+      'cider-justice': [
+        {
+          type: '캐릭터 1 (주인공)',
+          name: '품격 있는 할머니 (70대)',
+          prompt: 'Portrait reference of a dignified Korean elderly woman in her early 70s, neat short silver hair, wearing a modest quilted cardigan and scarf, calm wise expression, realistic K-drama lighting'
+        },
+        {
+          type: '캐릭터 2 (상대역)',
+          name: '놀란 식당 사장/직원 (40대)',
+          prompt: 'Portrait reference of a Korean woman in her 40s in clean casual attire, expressive face, natural daylight, realistic Korean drama style'
+        },
+        {
+          type: '핵심 소품',
+          name: '20년 된 손편지·증서',
+          prompt: 'Close-up prop reference of an aged folded Korean handwritten letter with a vintage stamp on a wooden table next to a teacup, cinematic lighting'
+        }
+      ],
+      'twilight-romance': [
+        {
+          type: '캐릭터 1 (주인공)',
+          name: '황혼의 여주인공 (60대 후반)',
+          prompt: 'Portrait reference of a graceful Korean woman in her late 60s, warm nostalgic smile, soft cardigan and scarf, golden hour rim lighting, cinematic K-drama film look'
+        },
+        {
+          type: '핵심 배경',
+          name: '가을 노을 공원 산책로',
+          prompt: 'Location reference of a peaceful Korean neighborhood park walkway lined with autumn maple trees in golden hour sunset light, warm nostalgic bokeh, 9:16 vertical'
+        },
+        {
+          type: '핵심 소품',
+          name: '추억의 누런 편지 봉투',
+          prompt: 'Close-up prop reference of a nostalgic vintage paper envelope and handwritten note illuminated by warm sunset window light, shallow depth of field'
+        }
+      ],
+      'senior-wisdom': [
+        {
+          type: '캐릭터 1 (주인공)',
+          name: '건강한 시니어 어르신 (70대)',
+          prompt: 'Portrait reference of a healthy vibrant Korean elderly woman in her 70s with a bright calm smile, wearing comfortable home knitwear, soft morning sunlight, realistic photography'
+        },
+        {
+          type: '핵심 배경',
+          name: '햇살 드는 한국 아파트 식탁',
+          prompt: 'Location reference of a bright cozy Korean apartment dining table with warm morning sunlight, wooden table, ceramic teacup, and indoor plants, 9:16 vertical'
+        },
+        {
+          type: '핵심 소품',
+          name: '감사 노트와 따뜻한 차',
+          prompt: 'Close-up prop reference of an open handwritten Korean journal with a pen beside a steaming ceramic cup of warm barley tea on a wooden table, morning light'
+        }
+      ]
+    };
+
+    const state = {
+      activeTab: 'plan',
+      activeCodeView: 'srt',
+      genreId: 'family-twist',
+      flowAudioEnabled: true,
+      showSpeakerTag: true,
+      topic: GENRE_PRESETS[0].defaultTopic,
+      channelName: '황혼극장 TV',
+      tone: 'warm',
+      ageGroup: '70s',
+      targetDuration: 44,
+      hooks: [...GENRE_PRESETS[0].hooks],
+      selectedHookIndex: 0,
+      hashtags: GENRE_PRESETS[0].hashtags,
+      pinnedComment: GENRE_PRESETS[0].pinnedComment,
+      subtitleStyle: 'senior-yellow',
+      fontSize: 56,
+      showTopBanner: true,
+      bannerText: GENRE_PRESETS[0].hooks[0],
+      bgmMode: 'piano',
+      ttsEnabled: true,
+      ttsRate: 0.88,
+      scenes: GENRE_PRESETS[0].scenes.map((s, idx) => ({
+        id: 'sc_' + (idx + 1) + '_' + Date.now(),
+        ...s,
+        customImageSrc: null,
+        customVideoSrc: null,
+        customVideoName: '',
+        flowMode: idx === 0 ? 'Ingredients to Video' : (idx === 3 ? 'SceneBuilder: Extend' : 'Ingredients to Video'),
+        flowCamera: s.motion === 'zoom-in' ? 'Slow Push-In' : (s.motion === 'zoom-out' ? 'Gentle Dolly Out' : 'Slow Pan'),
+        flowAudioCue: idx === 0 ? 'Quiet cozy room ambiance, soft paper rustling' : (idx === 2 ? 'Warm emotional silence, gentle distant sunlight ambiance' : 'Soft Korean autumn breeze, calm ambient sound')
+      })),
+      selectedSceneIndex: 0,
+      // Playback & Recording
+      isPlaying: false,
+      isRecording: false,
+      currentTime: 0,
+      lastFrameTs: 0,
+      rafId: null,
+      lastSpokenSceneId: null
+    };
+
+    // =========================================================================
+    // 4. UTILITIES (Toast, Clipboard, Image Loader, Time Format)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorMap = {
+        info: 'bg-[#1f2433] border-amber-500/50 text-white',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-100',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-100'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl flex items-center gap-2 transition-all duration-200 ${colorMap[type] || colorMap.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    function copyText(text, successMsg = '클립보드에 복사되었습니다.') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg, 'success');
+        }).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 텍스트를 직접 선택해 복사해 주세요.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function formatSRTTime(sec) {
+      const totalMs = Math.max(0, Math.round(sec * 1000));
+      const ms = totalMs % 1000;
+      const totalSec = Math.floor(totalMs / 1000);
+      const s = totalSec % 60;
+      const totalMin = Math.floor(totalSec / 60);
+      const m = totalMin % 60;
+      const h = Math.floor(totalMin / 60);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+    }
+
+    function getTotalDuration() {
+      return state.scenes.reduce((acc, s) => acc + Math.max(1, Number(s.duration) || 5), 0);
+    }
+
+    function getSceneImageSrc(scene) {
+      if (scene.customImageSrc) return scene.customImageSrc;
+      const asset = BUILTIN_ASSETS.find(a => a.id === scene.assetId) || BUILTIN_ASSETS[0];
+      return asset.src;
+    }
+
+    function loadImage(src) {
+      if (!src) return null;
+      if (imageCache.has(src)) return imageCache.get(src);
+      const img = new Image();
+      img.onload = () => {
+        if (!state.isPlaying) renderCanvasFrame(state.currentTime);
+      };
+      img.src = src;
+      imageCache.set(src, img);
+      return img;
+    }
+
+    function preloadAllAssets() {
+      BUILTIN_ASSETS.forEach(a => loadImage(a.src));
+    }
+
+    function isIPadOrIOS() {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    const AUTOSAVE_KEY = 'senior_drama_studio_autosave_v1';
+
+    function saveStateToLocal() {
+      try {
+        const snapshot = {
+          genreId: state.genreId,
+          topic: state.topic,
+          channelName: state.channelName,
+          tone: state.tone,
+          ageGroup: state.ageGroup,
+          targetDuration: state.targetDuration,
+          hooks: state.hooks,
+          selectedHookIndex: state.selectedHookIndex,
+          hashtags: state.hashtags,
+          pinnedComment: state.pinnedComment,
+          subtitleStyle: state.subtitleStyle,
+          fontSize: state.fontSize,
+          showTopBanner: state.showTopBanner,
+          showSpeakerTag: state.showSpeakerTag,
+          bannerText: state.bannerText,
+          bgmMode: state.bgmMode,
+          ttsEnabled: state.ttsEnabled,
+          ttsRate: state.ttsRate,
+          flowAudioEnabled: state.flowAudioEnabled,
+          scenes: state.scenes.map(sc => ({
+            ...sc,
+            customVideoSrc: null,
+            customVideoName: ''
+          }))
+        };
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot));
+      } catch (e) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    function restoreStateFromLocal() {
+      try {
+        const raw = localStorage.getItem(AUTOSAVE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data && Array.isArray(data.scenes) && data.scenes.length > 0) {
+          Object.assign(state, data);
+        }
+      } catch (e) {
+        // Ignore storage read errors
+      }
+    }
+
+    function loadVideo(src) {
+      if (!src) return null;
+      if (videoCache.has(src)) return videoCache.get(src);
+      const vid = document.createElement('video');
+      vid.src = src;
+      vid.playsInline = true;
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('webkit-playsinline', 'true');
+      vid.loop = true;
+      vid.preload = 'auto';
+      vid.muted = !state.flowAudioEnabled;
+      vid.addEventListener('loadeddata', () => {
+        if (!state.isPlaying) renderCanvasFrame(state.currentTime);
+      });
+      videoCache.set(src, vid);
+      return vid;
+    }
+
+    function pauseAllSceneVideos(exceptSrc = null) {
+      videoCache.forEach((vid, src) => {
+        if (src !== exceptSrc && !vid.paused) {
+          try { vid.pause(); } catch (e) {}
+        }
+      });
+    }
+
+    function buildFlowVeoPrompt(scene) {
+      const modeTag = scene.flowMode || 'Ingredients to Video';
+      const camTag = scene.flowCamera || 'Slow Push-In';
+      const speaker = scene.speaker || '등장인물';
+      const emotion = scene.emotion || '자연스럽고 진심 어린 감정으로';
+      const spokenLine = (scene.subtitle || '').replace(/\n/g, ' ').trim();
+      const base = (scene.prompt || '').replace(/9:16 vertical/gi, '').trim();
+      return `[Google Flow | ${modeTag} | 9:16 Vertical | Veo 3.1 Native Dialogue] ${base}. Character (${speaker}) speaks directly on screen with natural Korean lip-sync and authentic facial acting (${emotion}): "${spokenLine}". Camera: ${camTag}, cinematic K-drama lighting, consistent cast from Ingredients. Audio: clear Korean spoken dialogue by ${speaker}, subtle ambient room tone, NO narrator voiceover, NO on-screen text.`;
+    }
+
+    // =========================================================================
+    // 5. WEB AUDIO SYNTHESIZED EMOTIONAL BGM ENGINE (No External Audio Files)
+    // =========================================================================
+    let audioCtx = null;
+    let bgmTimer = null;
+    let bgmDestNode = null;
+    let bgmMasterGain = null;
+
+    function initAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        audioCtx = new AudioContextClass();
+        bgmMasterGain = audioCtx.createGain();
+        bgmMasterGain.gain.value = 0.22;
+        bgmMasterGain.connect(audioCtx.destination);
+        bgmDestNode = audioCtx.createMediaStreamDestination();
+        bgmMasterGain.connect(bgmDestNode);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playBgmChord(freqs, mode) {
+      if (!audioCtx || !bgmMasterGain) return;
+      const now = audioCtx.currentTime;
+      freqs.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = mode === 'strings' ? 'triangle' : (mode === 'tension' ? 'sine' : 'sine');
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        const peak = mode === 'tension' ? 0.14 : 0.18;
+        const dur = mode === 'strings' ? 3.2 : 2.4;
+        gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(peak, now + i * 0.08 + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + dur);
+        osc.connect(gain);
+        gain.connect(bgmMasterGain);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + dur + 0.05);
+      });
+    }
+
+    function startBgm() {
+      stopBgm();
+      if (state.bgmMode === 'none') return;
+      const ctx = initAudioContext();
+      if (!ctx) return;
+
+      const progressions = {
+        piano: [
+          [261.63, 329.63, 392.00, 523.25], // Cmaj
+          [220.00, 261.63, 329.63, 440.00], // Am
+          [174.61, 220.00, 261.63, 349.23], // Fmaj
+          [196.00, 246.94, 293.66, 392.00]  // Gmaj
+        ],
+        strings: [
+          [293.66, 349.23, 440.00], // Dm
+          [233.08, 293.66, 349.23], // Bb
+          [261.63, 329.63, 392.00], // C
+          [220.00, 261.63, 329.63]  // Am
+        ],
+        tension: [
+          [220.00, 261.63, 329.63], // Am
+          [207.65, 246.94, 329.63], // E/G#
+          [196.00, 246.94, 293.66], // G
+          [174.61, 220.00, 261.63]  // F
+        ]
+      };
+      const chords = progressions[state.bgmMode] || progressions.piano;
+      let step = 0;
+      playBgmChord(chords[step % chords.length], state.bgmMode);
+      step++;
+      bgmTimer = setInterval(() => {
+        playBgmChord(chords[step % chords.length], state.bgmMode);
+        step++;
+      }, 2400);
+    }
+
+    function stopBgm() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    // =========================================================================
+    // 6. KOREAN TTS ENGINE (Web Speech API)
+    // =========================================================================
+    function speakSubtitle(text, voiceProfile = 'senior-female') {
+      if (!state.ttsEnabled || state.isRecording) return;
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const clean = text.replace(/\n/g, ' ').trim();
+        if (!clean) return;
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = 'ko-KR';
+        const profileMap = {
+          'senior-female': { pitch: 0.88, rateMult: 0.96 },
+          'adult-female':  { pitch: 1.12, rateMult: 1.03 },
+          'senior-male':   { pitch: 0.72, rateMult: 0.93 },
+          'adult-male':    { pitch: 0.84, rateMult: 1.02 }
+        };
+        const prof = profileMap[voiceProfile] || profileMap['senior-female'];
+        utter.rate = Math.max(0.65, Math.min(1.25, state.ttsRate * prof.rateMult));
+        utter.pitch = prof.pitch;
+        const voices = window.speechSynthesis.getVoices();
+        const koVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('ko'));
+        if (koVoice) utter.voice = koVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Ignore TTS failures gracefully
+      }
+    }
+
+    function stopTTS() {
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    // =========================================================================
+    // 7. 9:16 CANVAS VIDEO RENDERER
+    // =========================================================================
+    const canvas = document.getElementById('preview-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function getSceneAtTime(t) {
+      let acc = 0;
+      for (let i = 0; i < state.scenes.length; i++) {
+        const dur = Math.max(1, Number(state.scenes[i].duration) || 5);
+        if (t < acc + dur || i === state.scenes.length - 1) {
+          return {
+            index: i,
+            scene: state.scenes[i],
+            localTime: Math.max(0, t - acc),
+            progress: Math.min(1, Math.max(0, (t - acc) / dur))
+          };
+        }
+        acc += dur;
+      }
+      return null;
+    }
+
+    function wrapKoreanLines(context, text, maxWidth) {
+      const manualLines = (text || '').split('\n');
+      const result = [];
+      manualLines.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        const words = trimmed.split(' ');
+        let current = '';
+        words.forEach(word => {
+          const test = current ? current + ' ' + word : word;
+          if (context.measureText(test).width > maxWidth && current) {
+            result.push(current);
+            current = word;
+          } else {
+            current = test;
+          }
+        });
+        if (current) result.push(current);
+      });
+      return result;
+    }
+
+    function drawRoundRect(context, x, y, w, h, r) {
+      context.beginPath();
+      context.moveTo(x + r, y);
+      context.arcTo(x + w, y, x + w, y + h, r);
+      context.arcTo(x + w, y + h, x, y + h, r);
+      context.arcTo(x, y + h, x, y, r);
+      context.arcTo(x, y, x + w, y, r);
+      context.closePath();
+    }
+
+    function renderCanvasFrame(timeSec) {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const info = getSceneAtTime(timeSec);
+      if (!info) return;
+      const { index, scene, localTime, progress } = info;
+
+      // 1. Background Media: Flow Video (.mp4/.webm) OR Still Image with Ken Burns
+      ctx.save();
+      if (scene.customVideoSrc) {
+        const vid = loadVideo(scene.customVideoSrc);
+        if (vid) {
+          vid.muted = !state.flowAudioEnabled;
+          if (state.isPlaying) {
+            pauseAllSceneVideos(scene.customVideoSrc);
+            if (vid.paused) {
+              const targetT = vid.duration && isFinite(vid.duration) ? (localTime % vid.duration) : 0;
+              if (Math.abs(vid.currentTime - targetT) > 0.35) {
+                try { vid.currentTime = targetT; } catch (e) {}
+              }
+              vid.play().catch(() => {});
+            }
+          } else {
+            if (!vid.paused) try { vid.pause(); } catch (e) {}
+            if (vid.readyState >= 2 && vid.duration && isFinite(vid.duration)) {
+              const targetT = localTime % vid.duration;
+              if (Math.abs(vid.currentTime - targetT) > 0.12) {
+                try { vid.currentTime = targetT; } catch (e) {}
+              }
+            }
+          }
+          if (vid.readyState >= 2 && vid.videoWidth > 0) {
+            const baseScale = Math.max(W / vid.videoWidth, H / vid.videoHeight);
+            const drawW = vid.videoWidth * baseScale;
+            const drawH = vid.videoHeight * baseScale;
+            ctx.drawImage(vid, (W - drawW) / 2, (H - drawH) / 2, drawW, drawH);
+          } else {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, W, H);
+          }
+        }
+      } else {
+        pauseAllSceneVideos(null);
+        const imgSrc = getSceneImageSrc(scene);
+        const img = loadImage(imgSrc);
+        if (img && img.complete && img.naturalWidth > 0) {
+          const baseScale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+          let scale = baseScale;
+          let offsetX = 0;
+          let offsetY = 0;
+
+          if (scene.motion === 'zoom-in') {
+            scale = baseScale * (1.0 + progress * 0.12);
+          } else if (scene.motion === 'zoom-out') {
+            scale = baseScale * (1.12 - progress * 0.12);
+          } else if (scene.motion === 'pan-right') {
+            scale = baseScale * 1.12;
+            offsetX = -26 + progress * 52;
+          } else if (scene.motion === 'pan-left') {
+            scale = baseScale * 1.12;
+            offsetX = 26 - progress * 52;
+          }
+
+          const drawW = img.naturalWidth * scale;
+          const drawH = img.naturalHeight * scale;
+          const dx = (W - drawW) / 2 + offsetX;
+          const dy = (H - drawH) / 2 + offsetY;
+          ctx.drawImage(img, dx, dy, drawW, drawH);
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, '#1e293b');
+          grad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+      ctx.restore();
+
+      // 2. Cinematic Readability Vignette (Top & Bottom)
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 260);
+      topGrad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+      topGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, W, 260);
+
+      const botGrad = ctx.createLinearGradient(0, H - 400, 0, H);
+      botGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      botGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0.65)');
+      botGrad.addColorStop(1, 'rgba(0, 0, 0, 0.88)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, H - 400, W, 400);
+
+      // 3. Top Fixed Hook Banner (Senior-Readable)
+      if (state.showTopBanner && state.bannerText.trim()) {
+        ctx.save();
+        ctx.font = '900 28px "Noto Sans KR", sans-serif';
+        const bannerLines = wrapKoreanLines(ctx, state.bannerText.trim(), W - 76).slice(0, 2);
+        const lineH = 38;
+        const boxH = bannerLines.length * lineH + 26;
+        const boxY = 48;
+
+        ctx.fillStyle = 'rgba(15, 17, 23, 0.82)';
+        drawRoundRect(ctx, 24, boxY, W - 48, boxH, 16);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        bannerLines.forEach((line, i) => {
+          const ty = boxY + 13 + lineH * i + lineH / 2;
+          ctx.fillStyle = i === 0 ? '#fde047' : '#ffffff';
+          ctx.fillText(line, W / 2, ty);
+        });
+        ctx.restore();
+      }
+
+      // 4. Channel Watermark Badge
+      if (state.channelName.trim()) {
+        ctx.save();
+        ctx.font = '700 16px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.fillText(`@${state.channelName.trim()}`, W - 26, H - 30);
+        ctx.restore();
+      }
+
+      // 5. Senior-Optimized Large Subtitles
+      const scaledFontSize = Math.round((state.fontSize / 1080) * W * 1.15); // Proportioned for 540px width
+      ctx.save();
+      ctx.font = `900 ${scaledFontSize}px "Noto Sans KR", sans-serif`;
+      const subLines = wrapKoreanLines(ctx, scene.subtitle, W - 64);
+      const subLineH = Math.round(scaledFontSize * 1.38);
+      const totalSubH = subLines.length * subLineH;
+      const startY = H - 140 - totalSubH;
+
+      // Subtle pop-in opacity during first 0.25s of scene
+      const subAlpha = state.isPlaying ? Math.min(1, localTime / 0.25) : 1;
+      ctx.globalAlpha = subAlpha;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Drama Speaker Name Pill Badge (so seniors immediately see who is speaking)
+      if (state.showSpeakerTag && scene.speaker && scene.speaker.trim()) {
+        ctx.save();
+        const badgeText = scene.speaker.trim();
+        ctx.font = '800 22px "Noto Sans KR", sans-serif';
+        const bw = ctx.measureText(badgeText).width + 34;
+        const bh = 36;
+        const bx = (W - bw) / 2;
+        const by = startY - bh - (state.subtitleStyle === 'warm-card' ? 28 : 14);
+        const isSecondary = scene.voiceProfile === 'adult-female' || scene.voiceProfile === 'adult-male';
+        ctx.fillStyle = isSecondary ? 'rgba(14, 165, 233, 0.92)' : 'rgba(245, 158, 11, 0.94)';
+        drawRoundRect(ctx, bx, by, bw, bh, 18);
+        ctx.fill();
+        ctx.fillStyle = '#0f1117';
+        ctx.fillText(badgeText, W / 2, by + bh / 2 + 1);
+        ctx.restore();
+        ctx.font = `900 ${scaledFontSize}px "Noto Sans KR", sans-serif`;
+      }
+
+      if (state.subtitleStyle === 'warm-card' && subLines.length > 0) {
+        const padY = 18;
+        ctx.fillStyle = 'rgba(28, 22, 18, 0.86)';
+        drawRoundRect(ctx, 20, startY - padY, W - 40, totalSubH + padY * 2, 18);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      subLines.forEach((line, i) => {
+        const ty = startY + i * subLineH + subLineH / 2;
+        if (state.subtitleStyle === 'senior-yellow') {
+          const textW = ctx.measureText(line).width;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+          drawRoundRect(ctx, (W - textW) / 2 - 16, ty - subLineH / 2 + 2, textW + 32, subLineH - 4, 10);
+          ctx.fill();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#000000';
+          ctx.lineJoin = 'round';
+          ctx.strokeText(line, W / 2, ty);
+          ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#ffffff';
+          ctx.fillText(line, W / 2, ty);
+        } else if (state.subtitleStyle === 'cinema-white') {
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineJoin = 'round';
+          ctx.strokeText(line, W / 2, ty);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(line, W / 2, ty);
+        } else {
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillText(line, W / 2, ty);
+        }
+      });
+      ctx.restore();
+
+      // 6. Scene Transition Overlay (only during active playback so paused preview stays crystal clear)
+      if (state.isPlaying && scene.transition === 'fade' && localTime < 0.45) {
+        const a = 1 - localTime / 0.45;
+        ctx.fillStyle = `rgba(0, 0, 0, ${a.toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      } else if (state.isPlaying && scene.transition === 'flash' && localTime < 0.4) {
+        const a = (1 - localTime / 0.4) * 0.7;
+        ctx.fillStyle = `rgba(255, 250, 240, ${a.toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // 7. Bottom Progress Bar
+      const totalDur = getTotalDuration();
+      const overallProg = totalDur > 0 ? Math.min(1, timeSec / totalDur) : 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, H - 8, W, 8);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, H - 8, W * overallProg, 8);
+
+      // Update UI Readouts
+      document.getElementById('preview-timecode').textContent = `${formatMMSS(timeSec)} / ${formatMMSS(totalDur)}`;
+      document.getElementById('preview-scrubber').value = (overallProg * 100).toFixed(1);
+      document.getElementById('preview-scene-label').textContent = `씬 ${index + 1} · ${scene.role}`;
+    }
+
+    // =========================================================================
+    // 8. PLAYBACK & REAL VIDEO (.WEBM) RENDERING LOOP
+    // =========================================================================
+    function startPlayback(fromStart = false) {
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      const totalDur = getTotalDuration();
+      if (fromStart || state.currentTime >= totalDur - 0.1) {
+        state.currentTime = 0;
+      }
+      state.isPlaying = true;
+      state.lastFrameTs = performance.now();
+      state.lastSpokenSceneId = null;
+      updatePlayButtonUI();
+      startBgm();
+      state.rafId = requestAnimationFrame(playbackTick);
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+      stopBgm();
+      stopTTS();
+      pauseAllSceneVideos(null);
+      updatePlayButtonUI();
+    }
+
+    function playbackTick(ts) {
+      if (!state.isPlaying) return;
+      const dt = Math.min(0.1, (ts - state.lastFrameTs) / 1000);
+      state.lastFrameTs = ts;
+      state.currentTime += dt;
+
+      const totalDur = getTotalDuration();
+      const info = getSceneAtTime(state.currentTime);
+      if (info && info.scene.id !== state.lastSpokenSceneId) {
+        state.lastSpokenSceneId = info.scene.id;
+        if (!(info.scene.customVideoSrc && state.flowAudioEnabled)) { speakSubtitle(info.scene.subtitle, info.scene.voiceProfile); }
+      }
+
+      if (state.isRecording) {
+        const pct = Math.min(100, Math.round((state.currentTime / Math.max(1, totalDur)) * 100));
+        document.getElementById('recording-percent').textContent = `${pct}%`;
+      }
+
+      if (state.currentTime >= totalDur) {
+        state.currentTime = totalDur;
+        renderCanvasFrame(state.currentTime);
+        stopPlayback();
+        return;
+      }
+
+      renderCanvasFrame(state.currentTime);
+      state.rafId = requestAnimationFrame(playbackTick);
+    }
+
+    function updatePlayButtonUI() {
+      const label = document.getElementById('label-play-btn');
+      const btn = document.getElementById('btn-toggle-play');
+      if (state.isPlaying) {
+        label.textContent = '일시정지';
+        btn.classList.remove('bg-amber-500', 'hover:bg-amber-400');
+        btn.classList.add('bg-emerald-500', 'hover:bg-emerald-400');
+      } else {
+        label.textContent = '전체 자동 미리보기';
+        btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-400');
+        btn.classList.add('bg-amber-500', 'hover:bg-amber-400');
+      }
+    }
+
+    function startVideoRendering() {
+      if (state.isRecording) return;
+      if (typeof MediaRecorder === 'undefined' || !canvas.captureStream) {
+        showToast('현재 브라우저에서는 직접 녹화 렌더링을 지원하지 않습니다. Python 자동화 스크립트나 SRT 내보내기를 이용해 주세요.', 'error');
+        return;
+      }
+
+      stopPlayback();
+      state.isRecording = true;
+      document.getElementById('recording-overlay').classList.remove('hidden');
+      document.getElementById('recording-percent').textContent = '0%';
+      document.getElementById('label-render-btn').textContent = '영상 렌더링 진행 중...';
+
+      const videoStream = canvas.captureStream(30);
+      const tracks = [...videoStream.getVideoTracks()];
+
+      // Attach synthesized BGM audio track if enabled
+      if (state.bgmMode !== 'none') {
+        initAudioContext();
+        if (bgmDestNode && bgmDestNode.stream) {
+          bgmDestNode.stream.getAudioTracks().forEach(t => tracks.push(t));
+        }
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const preferMp4 = isIPadOrIOS();
+      const candidates = preferMp4
+        ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
+        : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+      let mimeType = candidates.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+      const isMp4 = mimeType.includes('mp4');
+      const fileExt = isMp4 ? 'mp4' : 'webm';
+      const blobType = isMp4 ? 'video/mp4' : 'video/webm';
+
+      const chunks = [];
+      let recorder;
+      try {
+        recorder = mimeType
+          ? new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 3500000 })
+          : new MediaRecorder(combinedStream);
+      } catch (e) {
+        recorder = new MediaRecorder(combinedStream);
+      }
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+
+      recorder.onstop = async () => {
+        state.isRecording = false;
+        document.getElementById('recording-overlay').classList.add('hidden');
+        document.getElementById('label-render-btn').textContent = '쇼츠 영상(MP4/WebM) 원클릭 자동 렌더링';
+        const blob = new Blob(chunks, { type: blobType });
+        const safeName = (state.channelName || 'senior_shorts').replace(/[^a-zA-Z0-9가-힣_-]/g, '_');
+        const filename = `${safeName}_shorts_${Date.now()}.${fileExt}`;
+
+        // On iPadOS, offer native Share Sheet (Save to Photos / Files) if available, with direct download fallback
+        if (isIPadOrIOS() && navigator.canShare && typeof File !== 'undefined') {
+          try {
+            const fileObj = new File([blob], filename, { type: blobType });
+            if (navigator.canShare({ files: [fileObj] })) {
+              await navigator.share({ files: [fileObj], title: state.bannerText || '시니어 숏드라마' });
+              showToast(`아이패드 공유 시트로 ${fileExt.toUpperCase()} 영상을 내보냈습니다!`, 'success');
+              return;
+            }
+          } catch (shareErr) {
+            // User cancelled share or unsupported -> fall back to standard download
+          }
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 2500);
+        showToast(`9:16 시니어 쇼츠 영상(.${fileExt}) 렌더링 및 다운로드가 완료되었습니다!`, 'success');
+      };
+
+      recorder.start(250);
+      startPlayback(true);
+
+      const totalMs = Math.round(getTotalDuration() * 1000) + 150;
+      setTimeout(() => {
+        if (recorder.state !== 'inactive') {
+          stopPlayback();
+          recorder.stop();
+        }
+      }, totalMs);
+    }
+
+    // =========================================================================
+    // 9. AUTOMATED PLANNING & SCRIPT GENERATION LOGIC
+    // =========================================================================
+    function generateAutomatedEpisode() {
+      const preset = GENRE_PRESETS.find(g => g.id === state.genreId) || GENRE_PRESETS[0];
+      const customTopic = document.getElementById('input-topic').value.trim() || preset.defaultTopic;
+      const channelName = document.getElementById('input-channel').value.trim() || '황혼극장 TV';
+      const age = document.getElementById('select-age').value;
+      const targetDur = Number(document.getElementById('select-duration').value) || 44;
+      const tone = document.getElementById('select-tone').value;
+
+      state.topic = customTopic;
+      state.channelName = channelName;
+      state.ageGroup = age;
+      state.targetDuration = targetDur;
+      state.tone = tone;
+
+      // Apply senior-age accessibility presets automatically
+      if (age === '60s') {
+        state.fontSize = 54;
+        state.ttsRate = 0.92;
+      } else if (age === '70s') {
+        state.fontSize = 58;
+        state.ttsRate = 0.88;
+      } else {
+        state.fontSize = 64;
+        state.ttsRate = 0.82;
+      }
+
+      // Generate fresh hooks tailored to custom topic
+      const isCustom = customTopic !== preset.defaultTopic;
+      state.hooks = isCustom
+        ? [
+            `${customTopic}, 10초 뒤 벌어진 충격 반전`,
+            `결국 눈물 터졌다… ${customTopic}의 숨겨진 진실`,
+            `60대 이상이라면 꼭 봐야 할 사연: ${customTopic}`
+          ]
+        : [...preset.hooks];
+
+      state.selectedHookIndex = 0;
+      state.bannerText = state.hooks[0];
+      state.hashtags = preset.hashtags;
+      state.pinnedComment = preset.pinnedComment;
+      state.bgmMode = tone === 'cider' ? 'tension' : (tone === 'nostalgia' ? 'strings' : 'piano');
+
+      // Scale durations proportionally to targetDur
+      const baseTotal = preset.scenes.reduce((a, b) => a + b.duration, 0);
+      const ratio = targetDur / baseTotal;
+
+      state.scenes = preset.scenes.map((sc, idx) => {
+        let subtitle = sc.subtitle;
+        if (isCustom && idx === 0) {
+          subtitle = `"${customTopic}"...
+이 얘기는 꼭 너한테만
+직접 말해주고 싶었단다.`;
+        } else if (isCustom && idx === 3) {
+          subtitle = `오늘 우리 이야기가 마음에 닿으셨나요?
+${channelName}에서 내일도
+따뜻한 드라마로 다시 만나요.`;
+        }
+        return {
+          id: 'sc_' + (idx + 1) + '_' + Date.now(),
+          role: sc.role,
+          duration: Math.max(4, Math.round(sc.duration * ratio)),
+          speaker: sc.speaker || '주인공',
+          voiceProfile: sc.voiceProfile || 'senior-female',
+          emotion: sc.emotion || '진심 어린 목소리로',
+          subtitle,
+          motion: sc.motion,
+          transition: sc.transition,
+          assetId: sc.assetId,
+          prompt: sc.prompt,
+          customImageSrc: null,
+          customVideoSrc: null,
+          customVideoName: '',
+          flowMode: idx === 3 ? 'SceneBuilder: Extend' : 'Ingredients to Video',
+          flowCamera: sc.motion === 'zoom-in' ? 'Slow Push-In' : (sc.motion === 'zoom-out' ? 'Gentle Dolly Out' : 'Slow Pan'),
+          flowAudioCue: idx === 0 ? 'Quiet cozy room ambiance' : 'Warm emotional cinematic ambiance'
+        };
+      });
+
+      state.selectedSceneIndex = 0;
+      state.currentTime = 0;
+      stopPlayback();
+      syncAllUI();
+      showToast('기획안, 기승전결 대본, 시니어 자막 세팅이 일괄 생성되었습니다!', 'success');
+    }
+
+    function autoFitSceneDurations() {
+      state.scenes.forEach(scene => {
+        const charCount = scene.subtitle.replace(/\s+/g, '').length;
+        // Senior reading/narration speed ~ 3.6 chars/sec adjusted by ttsRate + 2s pause
+        const charsPerSec = 3.8 * (state.ttsRate / 0.88);
+        scene.duration = Math.max(4, Math.min(20, Math.round(charCount / charsPerSec + 2.2)));
+      });
+      syncAllUI();
+      showToast('대사 글자 수와 시니어 읽기 속도에 맞춰 컷 시간을 자동 계산했습니다.', 'success');
+    }
+
+    // =========================================================================
+    // 10. EXPORTERS (SRT, Script Sheet, Local Python Automation Pipeline)
+    // =========================================================================
+    function buildSRTContent() {
+      let acc = 0;
+      return state.scenes.map((sc, idx) => {
+        const start = formatSRTTime(acc);
+        const end = formatSRTTime(acc + sc.duration);
+        acc += sc.duration;
+        const prefix = sc.speaker ? `[${sc.speaker}] ` : '';
+        return `${idx + 1}\n${start} --> ${end}\n${prefix}${sc.subtitle.trim()}\n`;
+      }).join('\n');
+    }
+
+    function buildScriptSheet() {
+      const lines = [
+        `==================================================`,
+        `[시니어 숏드라마 자동 기획안 및 제작 시트]`,
+        `==================================================`,
+        `채널명: ${state.channelName}`,
+        `대표 후킹 제목: ${state.bannerText}`,
+        `총 길이: ${getTotalDuration()}초 (${state.scenes.length}씬)`,
+        `시니어 자막 세팅: ${state.fontSize}px / 스타일(${state.subtitleStyle}) / 성우속도 ${state.ttsRate}x`,
+        ``,
+        `[후킹 제목 후보 3종]`,
+        ...state.hooks.map((h, i) => `${i + 1}. ${h}`),
+        ``,
+        `[유튜브 업로드 해시태그]`,
+        state.hashtags,
+        ``,
+        `[시니어 댓글 유도 고정 댓글]`,
+        state.pinnedComment,
+        ``,
+        `==================================================`,
+        `[씬별 대본 및 AI 이미지/영상 생성 프롬프트]`,
+        `==================================================`
+      ];
+      let acc = 0;
+      state.scenes.forEach((sc, idx) => {
+        lines.push(`\n# 씬 ${idx + 1} | ${sc.role} (${formatMMSS(acc)} ~ ${formatMMSS(acc + sc.duration)}, ${sc.duration}초)`);
+        lines.push(`- 카메라 모션: ${sc.motion} / 전환: ${sc.transition}`);
+        lines.push(`- 내레이션/자막:\n${sc.subtitle}`);
+        lines.push(`- AI 이미지 프롬프트:\n${sc.prompt}`);
+        acc += sc.duration;
+      });
+      return lines.join('\n');
+    }
+
+    function buildPythonAutomationScript() {
+      const scenesJson = JSON.stringify(
+        state.scenes.map((s, i) => ({
+          index: i + 1,
+          role: s.role,
+          speaker: s.speaker || '주인공',
+          voice_profile: s.voiceProfile || 'senior-female',
+          emotion: s.emotion || '자연스럽게',
+          duration: s.duration,
+          subtitle: s.subtitle,
+          image_file: `scene_${i + 1}.jpg`,
+          motion: s.motion
+        })),
+        null,
+        2
+      );
+      return `#!/usr/bin/env python3
+"""
+시니어 숏드라마 로컬 완전 자동화 파이프라인 (Edge-TTS + FFmpeg 1080x1920 MP4)
+필요 패키지: pip install edge-tts
+필요 프로그램: ffmpeg (시스템 PATH 등록)
+사용법: 같은 폴더에 scene_1.jpg ~ scene_${state.scenes.length}.jpg 이미지를 두고 실행하세요.
+"""
+import asyncio
+import json
+import os
+import subprocess
+import edge_tts
+
+CHANNEL_NAME = ${JSON.stringify(state.channelName)}
+TOP_BANNER = ${JSON.stringify(state.bannerText)}
+VOICE = "ko-KR-SunHiNeural"  # 차분한 여성 성우 (남성 성우: ko-KR-InJoonNeural)
+TTS_RATE = "${Math.round((state.ttsRate - 1) * 100) >= 0 ? '+' : ''}${Math.round((state.ttsRate - 1) * 100)}%"
+
+SCENES = ${scenesJson}
+
+async def generate_tts(text: str, out_mp3: str):
+    clean_text = text.replace("\\n", " ")
+    communicate = edge_tts.Communicate(clean_text, VOICE, rate=TTS_RATE)
+    await communicate.save(out_mp3)
+
+def render_scene_clip(scene, audio_path, out_mp4):
+    idx = scene["index"]
+    flow_mp4 = f"flow_scene_{idx}.mp4"
+    img = scene["image_file"]
+    dur = scene["duration"]
+
+    if os.path.exists(flow_mp4):
+        # Google Flow(Veo 3.1) 립싱크 대사 영상이 있으면 캐릭터 원본 음성을 우선 유지
+        vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30"
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", flow_mp4,
+            "-vf", vf,
+            "-t", str(dur),
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac",
+            out_mp4
+        ]
+        subprocess.run(cmd, check=True)
+        return True
+    elif os.path.exists(img):
+        frames = int(dur * 30)
+        vf = (
+            f"scale=1080:1920:force_original_aspect_ratio=increase,"
+            f"crop=1080:1920,"
+            f"zoompan=z='min(zoom+0.0005,1.12)':d={frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30"
+        )
+        cmd = [
+            "ffmpeg", "-y",
+            "-loop", "1", "-i", img,
+            "-i", audio_path,
+            "-vf", vf,
+            "-t", str(dur),
+            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-shortest",
+            out_mp4
+        ]
+        subprocess.run(cmd, check=True)
+        return True
+    return False
+
+async def main():
+    os.makedirs("build_clips", exist_ok=True)
+    concat_lines = []
+    for sc in SCENES:
+        idx = sc["index"]
+        mp3_path = f"build_clips/voice_{idx}.mp3"
+        mp4_path = f"build_clips/clip_{idx}.mp4"
+        print(f"[씬 {idx}] 성우(TTS) 생성 중...")
+        await generate_tts(sc["subtitle"], mp3_path)
+        if render_scene_clip(sc, mp3_path, mp4_path):
+            print(f"[씬 {idx}] 영상 합성 완료 (Flow MP4 또는 이미지)")
+            concat_lines.append(f"file '{os.path.abspath(mp4_path)}'")
+        else:
+            print(f"[안내] flow_scene_{idx}.mp4 또는 {sc['image_file']} 파일이 없어 TTS({mp3_path})만 생성되었습니다.")
+
+    if concat_lines:
+        with open("build_clips/list.txt", "w", encoding="utf-8") as f:
+            f.write("\\n".join(concat_lines))
+        subprocess.run([
+            "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+            "-i", "build_clips/list.txt", "-c", "copy", "final_senior_shorts.mp4"
+        ], check=True)
+        print("완료! final_senior_shorts.mp4 파일이 생성되었습니다.")
+
+if __name__ == "__main__":
+    asyncio.run(main())
+`;
+    }
+
+    // =========================================================================
+    // 11. UI RENDERING & SYNC FUNCTIONS
+    // =========================================================================
+    function renderGenreGrid() {
+      const container = document.getElementById('genre-grid');
+      container.innerHTML = '';
+      GENRE_PRESETS.forEach(g => {
+        const active = g.id === state.genreId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `text-left p-3 rounded-xl border transition ${
+          active
+            ? 'bg-amber-500/15 border-amber-500 text-white'
+            : 'bg-[#0f1117] border-[#262b38] hover:border-slate-500 text-slate-300'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-xs font-bold ${active ? 'text-amber-300' : 'text-white'}">${g.name}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1f2433] text-amber-400 font-semibold">${g.badge}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-snug">${g.desc}</p>
+        `;
+        btn.addEventListener('click', () => {
+          state.genreId = g.id;
+          document.getElementById('input-topic').value = g.defaultTopic;
+          document.getElementById('select-tone').value = g.tone;
+          renderGenreGrid();
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderHookCandidates() {
+      const container = document.getElementById('hook-candidates');
+      container.innerHTML = '';
+      state.hooks.forEach((h, idx) => {
+        const active = idx === state.selectedHookIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm flex items-center justify-between gap-2 transition ${
+          active
+            ? 'bg-amber-500/15 border-amber-500 text-amber-200 font-bold'
+            : 'bg-[#0f1117] border-[#262b38] hover:border-slate-500 text-slate-200'
+        }`;
+        btn.innerHTML = `
+          <span class="truncate">${idx + 1}. ${h}</span>
+          <span class="shrink-0 text-[11px] px-2 py-0.5 rounded ${active ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-[#1f2433] text-slate-400'}">${active ? '적용됨' : '선택'}</span>
+        `;
+        btn.addEventListener('click', () => {
+          state.selectedHookIndex = idx;
+          state.bannerText = h;
+          document.getElementById('input-banner-text').value = h;
+          renderHookCandidates();
+          renderCanvasFrame(state.currentTime);
+          showToast('선택한 후킹 제목이 영상 상단 배너에 적용되었습니다.', 'success');
+        });
+        container.appendChild(btn);
+      });
+
+      document.getElementById('seo-hashtags').textContent = state.hashtags;
+      document.getElementById('seo-comment').textContent = state.pinnedComment;
+    }
+
+    function renderTimelineAndScenes() {
+      const totalDur = getTotalDuration();
+      document.getElementById('timeline-total-badge').textContent = `총 ${totalDur.toFixed(1)}초 · ${state.scenes.length}씬`;
+
+      // Timeline proportional strip
+      const bar = document.getElementById('timeline-bar');
+      bar.innerHTML = '';
+      let acc = 0;
+      state.scenes.forEach((sc, idx) => {
+        const pct = Math.max(14, Math.round((sc.duration / Math.max(1, totalDur)) * 100));
+        const active = idx === state.selectedSceneIndex;
+        const seg = document.createElement('button');
+        seg.type = 'button';
+        seg.style.flex = `${pct} 1 0%`;
+        seg.className = `min-w-[88px] px-2.5 py-2 rounded-xl border text-left transition ${
+          active
+            ? 'bg-amber-500/20 border-amber-500 text-amber-200'
+            : 'bg-[#0f1117] border-[#262b38] hover:border-slate-500 text-slate-300'
+        }`;
+        const startTime = acc;
+        seg.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] font-bold">
+            <span>씬 ${idx + 1}</span>
+            <span class="font-mono text-amber-400">${sc.duration}s</span>
+          </div>
+          <div class="text-[10px] text-slate-400 truncate mt-0.5">${sc.role}</div>
+        `;
+        seg.addEventListener('click', () => selectScene(idx, startTime));
+        bar.appendChild(seg);
+        acc += sc.duration;
+      });
+
+      // Scene list cards
+      const list = document.getElementById('scene-list');
+      list.innerHTML = '';
+      acc = 0;
+      state.scenes.forEach((sc, idx) => {
+        const startTime = acc;
+        const active = idx === state.selectedSceneIndex;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `scene-card w-full text-left p-2.5 rounded-xl border border-[#262b38] bg-[#0f1117] hover:border-slate-500 flex items-center gap-2.5 transition ${active ? 'selected' : ''}`;
+        const thumbSrc = getSceneImageSrc(sc);
+        card.innerHTML = `
+          <img src="${thumbSrc}" alt="씬 ${idx + 1}" class="w-11 h-16 object-cover rounded-lg border border-[#2e3446] shrink-0" />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold truncate ${active ? 'text-amber-300' : 'text-white'}">씬 ${idx + 1} · ${sc.role}</span>
+              <div class="flex items-center gap-1 shrink-0">
+                ${sc.customVideoSrc ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] font-bold">Flow MP4</span>' : ''}
+                <span class="text-[11px] font-mono text-slate-400">${sc.duration}초</span>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400 line-clamp-2 mt-1 leading-snug"><span class="text-amber-300 font-semibold">[${sc.speaker || '화자'}]</span> ${sc.subtitle.replace(/\n/g, ' ')}</p>
+          </div>
+        `;
+        card.addEventListener('click', () => selectScene(idx, startTime));
+        list.appendChild(card);
+        acc += sc.duration;
+      });
+
+      renderSceneInspector();
+    }
+
+    function selectScene(idx, startTime) {
+      state.selectedSceneIndex = Math.max(0, Math.min(state.scenes.length - 1, idx));
+      if (typeof startTime === 'number') {
+        state.currentTime = startTime + 0.3;
+      }
+      renderTimelineAndScenes();
+      renderCanvasFrame(state.currentTime);
+    }
+
+    function renderSceneInspector() {
+      const sc = state.scenes[state.selectedSceneIndex];
+      if (!sc) return;
+
+      document.getElementById('editor-scene-badge').textContent = `씬 ${state.selectedSceneIndex + 1}`;
+      document.getElementById('edit-scene-role').value = sc.role;
+      document.getElementById('edit-scene-duration').value = sc.duration;
+      document.getElementById('label-scene-duration').textContent = `${sc.duration}초`;
+      document.getElementById('edit-scene-speaker').value = sc.speaker || '';
+      document.getElementById('edit-scene-voice').value = sc.voiceProfile || 'senior-female';
+      document.getElementById('edit-scene-emotion').value = sc.emotion || '';
+      document.getElementById('edit-scene-subtitle').value = sc.subtitle;
+      document.getElementById('edit-scene-motion').value = sc.motion;
+      document.getElementById('edit-scene-transition').value = sc.transition;
+      document.getElementById('edit-scene-prompt').value = sc.prompt || '';
+
+      // Built-in asset gallery
+      const gallery = document.getElementById('asset-gallery');
+      gallery.innerHTML = '';
+      BUILTIN_ASSETS.forEach(asset => {
+        const selected = !sc.customImageSrc && sc.assetId === asset.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `relative rounded-lg overflow-hidden border-2 transition ${selected ? 'border-amber-500' : 'border-transparent hover:border-slate-500'}`;
+        btn.innerHTML = `
+          <img src="${asset.src}" alt="${asset.label}" class="w-full h-16 object-cover" />
+          <div class="absolute inset-x-0 bottom-0 bg-black/70 text-[10px] text-white px-1 py-0.5 truncate">${asset.label}</div>
+        `;
+        btn.addEventListener('click', () => {
+          sc.assetId = asset.id;
+          sc.customImageSrc = null;
+          sc.customVideoSrc = null;
+          sc.customVideoName = '';
+          renderFlowPanel();
+          renderTimelineAndScenes();
+          renderCanvasFrame(state.currentTime);
+        });
+        gallery.appendChild(btn);
+      });
+    }
+
+    function renderCodeView() {
+      const pre = document.getElementById('codeview-content');
+      pre.textContent = state.activeCodeView === 'srt' ? buildSRTContent() : buildPythonAutomationScript();
+      document.querySelectorAll('.codeview-btn').forEach(btn => {
+        const isAct = btn.dataset.codeview === state.activeCodeView;
+        btn.className = `codeview-btn px-3 py-1 rounded-lg text-xs transition ${
+          isAct ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-[#1f2433] text-slate-300 font-semibold hover:text-white'
+        }`;
+      });
+    }
+
+    function syncAllUI() {
+      document.getElementById('input-topic').value = state.topic;
+      document.getElementById('input-channel').value = state.channelName;
+      document.getElementById('select-tone').value = state.tone;
+      document.getElementById('select-age').value = state.ageGroup;
+      document.getElementById('select-duration').value = String(state.targetDuration);
+
+      document.getElementById('select-sub-style').value = state.subtitleStyle;
+      document.getElementById('range-font-size').value = state.fontSize;
+      document.getElementById('label-font-size').textContent = `${state.fontSize}px`;
+      document.getElementById('select-bgm').value = state.bgmMode;
+      document.getElementById('range-tts-rate').value = state.ttsRate;
+      document.getElementById('label-tts-rate').textContent = `${state.ttsRate.toFixed(2)}x`;
+      document.getElementById('chk-top-banner').checked = state.showTopBanner;
+      document.getElementById('chk-tts-enabled').checked = state.ttsEnabled;
+      document.getElementById('input-banner-text').value = state.bannerText;
+
+      document.getElementById('chk-flow-audio').checked = state.flowAudioEnabled;
+      document.getElementById('chk-speaker-tag').checked = state.showSpeakerTag;
+      renderGenreGrid();
+      renderHookCandidates();
+      renderFlowPanel();
+      renderTimelineAndScenes();
+      renderCodeView();
+      renderCanvasFrame(state.currentTime);
+      saveStateToLocal();
+    }
+
+    function renderFlowPanel() {
+      // 1. Render Ingredients
+      const ingContainer = document.getElementById('flow-ingredients-list');
+      ingContainer.innerHTML = '';
+      const ingredients = FLOW_INGREDIENTS_BY_GENRE[state.genreId] || FLOW_INGREDIENTS_BY_GENRE['family-twist'];
+      ingredients.forEach((ing) => {
+        const card = document.createElement('div');
+        card.className = 'bg-[#0f1117] border border-[#262b38] rounded-xl p-3 flex flex-col justify-between gap-2';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">${ing.type}</span>
+              <button type="button" class="btn-copy-ing text-[11px] text-sky-400 hover:text-sky-300 font-semibold">복사</button>
+            </div>
+            <div class="text-xs font-bold text-white mb-1">${ing.name}</div>
+            <p class="text-[11px] text-slate-400 line-clamp-3 leading-relaxed">${ing.prompt}</p>
+          </div>
+        `;
+        card.querySelector('.btn-copy-ing').addEventListener('click', () => {
+          copyText(ing.prompt, `[${ing.name}] Flow 재료 프롬프트가 복사되었습니다.`);
+        });
+        ingContainer.appendChild(card);
+      });
+
+      // 2. Render Per-Scene Flow Board
+      const linkedCount = state.scenes.filter(sc => !!sc.customVideoSrc).length;
+      document.getElementById('flow-linked-count').textContent = `연결된 Flow 영상: ${linkedCount} / ${state.scenes.length}씬`;
+
+      const board = document.getElementById('flow-scene-board');
+      board.innerHTML = '';
+      state.scenes.forEach((sc, idx) => {
+        const row = document.createElement('div');
+        row.className = `rounded-xl border p-3.5 flex flex-col gap-2.5 ${
+          sc.customVideoSrc ? 'bg-sky-950/20 border-sky-500/50' : 'bg-[#0f1117] border-[#262b38]'
+        }`;
+        const fullPrompt = buildFlowVeoPrompt(sc);
+        row.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-xs font-bold">씬 ${idx + 1}</span>
+              <span class="text-xs font-bold text-white">${sc.role}</span>
+              <span class="text-[11px] font-mono text-slate-400">(${sc.duration}초)</span>
+              ${sc.customVideoSrc
+                ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[10px] font-bold">Flow 클립 연결됨${sc.customVideoName ? ': ' + sc.customVideoName : ''}</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-[#1f2433] text-slate-400 text-[10px]">기본 이미지 사용 중</span>`}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" class="btn-flow-autogen px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-[11px] font-bold text-amber-300 transition">⚡ 이 씬 자동 생성</button>
+              <button type="button" class="btn-flow-copy px-2.5 py-1 rounded-lg bg-[#1f2433] hover:bg-[#2a3145] border border-[#2e3446] text-[11px] font-semibold text-sky-300 transition">프롬프트 복사</button>
+              <label class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-[11px] font-bold text-sky-300 cursor-pointer transition">
+                <span>Flow MP4 연결</span>
+                <input type="file" accept="video/mp4,video/webm,video/quicktime" class="input-flow-single hidden" />
+              </label>
+              ${sc.customVideoSrc ? `<button type="button" class="btn-flow-clear px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-[11px] text-rose-300 font-semibold transition">해제</button>` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select class="sel-flow-mode studio-input rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="Ingredients to Video" ${sc.flowMode === 'Ingredients to Video' ? 'selected' : ''}>모드: Ingredients to Video (캐릭터 일관성)</option>
+              <option value="Frames to Video" ${sc.flowMode === 'Frames to Video' ? 'selected' : ''}>모드: Frames to Video (시작 프레임 고정)</option>
+              <option value="Text to Video" ${sc.flowMode === 'Text to Video' ? 'selected' : ''}>모드: Text to Video (텍스트 바로 생성)</option>
+              <option value="SceneBuilder: Extend" ${sc.flowMode === 'SceneBuilder: Extend' ? 'selected' : ''}>씬빌더: Extend (이전 장면 자연 연장)</option>
+              <option value="SceneBuilder: Jump to" ${sc.flowMode === 'SceneBuilder: Jump to' ? 'selected' : ''}>씬빌더: Jump to (동일 인물 새 장면 전환)</option>
+            </select>
+            <select class="sel-flow-cam studio-input rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="Slow Push-In" ${sc.flowCamera === 'Slow Push-In' ? 'selected' : ''}>카메라: Slow Push-In (부드러운 줌인)</option>
+              <option value="Gentle Dolly Out" ${sc.flowCamera === 'Gentle Dolly Out' ? 'selected' : ''}>카메라: Gentle Dolly Out (여운 줌아웃)</option>
+              <option value="Slow Pan" ${sc.flowCamera === 'Slow Pan' ? 'selected' : ''}>카메라: Slow Pan (수평 시선 이동)</option>
+              <option value="Static Close-Up" ${sc.flowCamera === 'Static Close-Up' ? 'selected' : ''}>카메라: Static Close-Up (감정 클로즈업)</option>
+            </select>
+          </div>
+
+          <div class="bg-[#141720] border border-[#262b38] rounded-lg p-2.5 text-[11px] text-slate-300 font-mono leading-relaxed break-words">${fullPrompt}</div>
+        `;
+
+        row.querySelector('.btn-flow-autogen').addEventListener('click', () => {
+          autoGenerateSceneClip(idx);
+        });
+
+        row.querySelector('.btn-flow-copy').addEventListener('click', () => {
+          copyText(buildFlowVeoPrompt(sc), `씬 ${idx + 1} Google Flow 프롬프트가 복사되었습니다.`);
+        });
+
+        row.querySelector('.sel-flow-mode').addEventListener('change', (e) => {
+          sc.flowMode = e.target.value;
+          renderFlowPanel();
+        });
+
+        row.querySelector('.sel-flow-cam').addEventListener('change', (e) => {
+          sc.flowCamera = e.target.value;
+          renderFlowPanel();
+        });
+
+        row.querySelector('.input-flow-single').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const url = URL.createObjectURL(file);
+          sc.customVideoSrc = url;
+          sc.customVideoName = file.name;
+          loadVideo(url);
+          state.selectedSceneIndex = idx;
+          let acc = 0;
+          for (let k = 0; k < idx; k++) acc += state.scenes[k].duration;
+          state.currentTime = acc + 0.1;
+          renderFlowPanel();
+          renderTimelineAndScenes();
+          renderCanvasFrame(state.currentTime);
+          showToast(`씬 ${idx + 1}에 Flow 영상(${file.name})이 연결되었습니다!`, 'success');
+          e.target.value = '';
+        });
+
+        const clearBtn = row.querySelector('.btn-flow-clear');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            sc.customVideoSrc = null;
+            sc.customVideoName = '';
+            pauseAllSceneVideos(null);
+            renderFlowPanel();
+            renderTimelineAndScenes();
+            renderCanvasFrame(state.currentTime);
+            showToast(`씬 ${idx + 1}의 Flow 영상 연결을 해제했습니다.`);
+          });
+        }
+
+        board.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 12. EVENT LISTENERS
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['plan', 'flow', 'edit', 'export'].forEach(name => {
+        const panel = document.getElementById(`panel-${name}`);
+        if (name === tabName) {
+          panel.classList.remove('hidden');
+          panel.classList.add('flex');
+        } else {
+          panel.classList.add('hidden');
+          panel.classList.remove('flex');
+        }
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      if (tabName === 'export') renderCodeView();
+    }
+
+    function bindEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Planning buttons
+      document.getElementById('btn-generate-episode').addEventListener('click', generateAutomatedEpisode);
+      document.getElementById('btn-quick-generate').addEventListener('click', () => {
+        const nextIdx = (GENRE_PRESETS.findIndex(g => g.id === state.genreId) + 1) % GENRE_PRESETS.length;
+        state.genreId = GENRE_PRESETS[nextIdx].id;
+        document.getElementById('input-topic').value = GENRE_PRESETS[nextIdx].defaultTopic;
+        document.getElementById('select-tone').value = GENRE_PRESETS[nextIdx].tone;
+        generateAutomatedEpisode();
+      });
+
+      document.getElementById('input-channel').addEventListener('input', (e) => {
+        state.channelName = e.target.value;
+        renderCanvasFrame(state.currentTime);
+      });
+
+      document.getElementById('btn-copy-seo').addEventListener('click', () => {
+        const seoText = `[제목]\n${state.bannerText}\n\n[해시태그]\n${state.hashtags}\n\n[고정 댓글]\n${state.pinnedComment}`;
+        copyText(seoText, '유튜브 업로드 SEO 패키지가 복사되었습니다.');
+      });
+
+      // Global Editing Controls
+      document.getElementById('select-sub-style').addEventListener('change', (e) => {
+        state.subtitleStyle = e.target.value;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('range-font-size').addEventListener('input', (e) => {
+        state.fontSize = Number(e.target.value);
+        document.getElementById('label-font-size').textContent = `${state.fontSize}px`;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('select-bgm').addEventListener('change', (e) => {
+        state.bgmMode = e.target.value;
+        if (state.isPlaying) startBgm();
+      });
+      document.getElementById('range-tts-rate').addEventListener('input', (e) => {
+        state.ttsRate = Number(e.target.value);
+        document.getElementById('label-tts-rate').textContent = `${state.ttsRate.toFixed(2)}x`;
+      });
+      document.getElementById('chk-top-banner').addEventListener('change', (e) => {
+        state.showTopBanner = e.target.checked;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('chk-speaker-tag').addEventListener('change', (e) => {
+        state.showSpeakerTag = e.target.checked;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('chk-tts-enabled').addEventListener('change', (e) => {
+        state.ttsEnabled = e.target.checked;
+        if (!state.ttsEnabled) stopTTS();
+      });
+      document.getElementById('input-banner-text').addEventListener('input', (e) => {
+        state.bannerText = e.target.value;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('btn-auto-timing').addEventListener('click', autoFitSceneDurations);
+
+      // Scene Inspector Controls
+      document.getElementById('edit-scene-role').addEventListener('input', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.role = e.target.value;
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-duration').addEventListener('input', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.duration = Number(e.target.value);
+        document.getElementById('label-scene-duration').textContent = `${sc.duration}초`;
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-speaker').addEventListener('input', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.speaker = e.target.value;
+        renderFlowPanel();
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-voice').addEventListener('change', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.voiceProfile = e.target.value;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-emotion').addEventListener('input', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.emotion = e.target.value;
+        renderFlowPanel();
+      });
+      document.getElementById('edit-scene-subtitle').addEventListener('input', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.subtitle = e.target.value;
+        renderFlowPanel();
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-motion').addEventListener('change', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.motion = e.target.value;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-transition').addEventListener('change', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.transition = e.target.value;
+        renderCanvasFrame(state.currentTime);
+      });
+      document.getElementById('edit-scene-prompt').addEventListener('input', (e) => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        sc.prompt = e.target.value;
+      });
+      document.getElementById('btn-copy-prompt').addEventListener('click', () => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (sc) copyText(sc.prompt || '', 'AI 이미지 프롬프트가 복사되었습니다.');
+      });
+
+      // Custom image OR Flow video upload for scene
+      document.getElementById('input-scene-image').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        if (file.type && file.type.startsWith('video/')) {
+          const url = URL.createObjectURL(file);
+          sc.customVideoSrc = url;
+          sc.customVideoName = file.name;
+          loadVideo(url);
+          renderFlowPanel();
+          renderTimelineAndScenes();
+          renderCanvasFrame(state.currentTime);
+          showToast(`Flow 영상 클립(${file.name})이 현재 씬에 연결되었습니다.`, 'success');
+        } else {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            sc.customImageSrc = ev.target.result;
+            sc.customVideoSrc = null;
+            sc.customVideoName = '';
+            loadImage(sc.customImageSrc);
+            renderFlowPanel();
+            renderTimelineAndScenes();
+            renderCanvasFrame(state.currentTime);
+            showToast('커스텀 배경 이미지가 적용되었습니다.', 'success');
+          };
+          reader.readAsDataURL(file);
+        }
+        e.target.value = '';
+      });
+
+      // Google Flow Tab Event Listeners
+      document.getElementById('chk-flow-audio').addEventListener('change', (e) => {
+        state.flowAudioEnabled = e.target.checked;
+        videoCache.forEach(vid => { vid.muted = !state.flowAudioEnabled; });
+      });
+
+      document.getElementById('input-flow-bulk').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []).sort((a, b) => a.name.localeCompare(b.name));
+        if (files.length === 0) return;
+        files.forEach((file, i) => {
+          if (i < state.scenes.length) {
+            const url = URL.createObjectURL(file);
+            state.scenes[i].customVideoSrc = url;
+            state.scenes[i].customVideoName = file.name;
+            loadVideo(url);
+          }
+        });
+        state.currentTime = 0;
+        renderFlowPanel();
+        renderTimelineAndScenes();
+        renderCanvasFrame(0);
+        showToast(`총 ${Math.min(files.length, state.scenes.length)}개의 Flow 클립을 씬 1~${Math.min(files.length, state.scenes.length)}에 자동 배치했습니다!`, 'success');
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-copy-all-flow').addEventListener('click', () => {
+        const ingredients = FLOW_INGREDIENTS_BY_GENRE[state.genreId] || FLOW_INGREDIENTS_BY_GENRE['family-twist'];
+        const text = [
+          '=== [STEP 1: Google Flow Ingredients 재료] ===',
+          ...ingredients.map((g, i) => `${i + 1}. ${g.name} (${g.type}):\n${g.prompt}`),
+          '',
+          '=== [STEP 2: Google Flow Veo 3.1 씬별 프롬프트] ===',
+          ...state.scenes.map((sc, i) => `Scene ${i + 1} (${sc.role}, ${sc.duration}s):\n${buildFlowVeoPrompt(sc)}`)
+        ].join('\n\n');
+        copyText(text, '전체 Google Flow 재료 및 씬빌더 프롬프트가 복사되었습니다.');
+      });
+
+      document.getElementById('btn-export-flow-json').addEventListener('click', () => {
+        const ingredients = FLOW_INGREDIENTS_BY_GENRE[state.genreId] || FLOW_INGREDIENTS_BY_GENRE['family-twist'];
+        const flowPackage = {
+          tool: 'Google Flow (Veo 3.1)',
+          aspect_ratio: '9:16',
+          channel: state.channelName,
+          title: state.bannerText,
+          ingredients,
+          scenes: state.scenes.map((sc, i) => ({
+            scene_number: i + 1,
+            role: sc.role,
+            duration_sec: sc.duration,
+            flow_mode: sc.flowMode,
+            camera_control: sc.flowCamera,
+            veo_prompt: buildFlowVeoPrompt(sc),
+            korean_subtitle: sc.subtitle
+          }))
+        };
+        downloadFile('google_flow_storyboard.json', JSON.stringify(flowPackage, null, 2), 'application/json;charset=utf-8');
+        showToast('Google Flow 스토리보드 패키지(.json)가 다운로드되었습니다.', 'success');
+      });
+
+      // Auto-Generate All Scenes & Import
+      document.getElementById('btn-auto-gen-all').addEventListener('click', async () => {
+        if (state.isAutoGenerating) return;
+        state.isAutoGenerating = true;
+        const wrap = document.getElementById('auto-gen-progress-wrap');
+        const badge = document.getElementById('auto-gen-status-badge');
+        wrap.classList.remove('hidden');
+        wrap.classList.add('flex');
+        badge.textContent = '자동 생성 실행 중...';
+        badge.className = 'px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/50 text-[11px] font-bold text-amber-300';
+
+        for (let i = 0; i < state.scenes.length; i++) {
+          updateAutoGenProgress(`씬 ${i + 1} / ${state.scenes.length} 생성 및 가져오는 중...`, Math.round((i / state.scenes.length) * 100));
+          await autoGenerateSceneClip(i, true);
+        }
+
+        updateAutoGenProgress(`전체 ${state.scenes.length}개 씬 영상 생성 및 자동 연결 완료!`, 100);
+        badge.textContent = '생성 완료';
+        badge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/50 text-[11px] font-bold text-emerald-300';
+        state.isAutoGenerating = false;
+        showToast(`전체 ${state.scenes.length}개 씬 영상이 자동 생성되어 타임라인에 연결되었습니다!`, 'success');
+      });
+
+      // Download Playwright Flow Auto-Bot Script (.py)
+      document.getElementById('btn-download-flow-bot').addEventListener('click', () => {
+        downloadFile('flow_auto_generator.py', buildFlowPlaywrightBotScript(), 'text/x-python;charset=utf-8');
+        showToast('Google Flow 자동 생성 봇(flow_auto_generator.py)이 다운로드되었습니다.', 'success');
+      });
+
+      // Auto-Import Entire Flow Output Folder (matches flow_scene_1.mp4 ~ N automatically)
+      document.getElementById('input-flow-folder').addEventListener('change', (e) => {
+        const allFiles = Array.from(e.target.files || []).filter(f => /\.(mp4|webm|mov)$/i.test(f.name));
+        if (allFiles.length === 0) {
+          showToast('선택한 폴더에서 .mp4 / .webm 영상 파일을 찾지 못했습니다.', 'error');
+          e.target.value = '';
+          return;
+        }
+        let matched = 0;
+        const unmatched = [];
+        allFiles.sort((a, b) => a.name.localeCompare(b.name)).forEach(file => {
+          const m = file.name.match(/(?:scene[_-]?|씬[_-]?|clip[_-]?)(\d+)/i);
+          if (m) {
+            const idx = parseInt(m[1], 10) - 1;
+            if (idx >= 0 && idx < state.scenes.length) {
+              const url = URL.createObjectURL(file);
+              state.scenes[idx].customVideoSrc = url;
+              state.scenes[idx].customVideoName = file.name;
+              loadVideo(url);
+              matched++;
+              return;
+            }
+          }
+          unmatched.push(file);
+        });
+        unmatched.forEach(file => {
+          const emptyIdx = state.scenes.findIndex(sc => !sc.customVideoSrc);
+          if (emptyIdx !== -1) {
+            const url = URL.createObjectURL(file);
+            state.scenes[emptyIdx].customVideoSrc = url;
+            state.scenes[emptyIdx].customVideoName = file.name;
+            loadVideo(url);
+            matched++;
+          }
+        });
+        state.currentTime = 0;
+        renderFlowPanel();
+        renderTimelineAndScenes();
+        renderCanvasFrame(0);
+        showToast(`Flow 출력 폴더에서 ${matched}개 영상을 각 씬에 자동 매칭해 불러왔습니다!`, 'success');
+        e.target.value = '';
+      });
+
+      // Scene Add / Reorder / Duplicate / Delete
+      document.getElementById('btn-add-scene').addEventListener('click', () => {
+        const assetIdx = state.scenes.length % BUILTIN_ASSETS.length;
+        state.scenes.push({
+          id: 'sc_' + Date.now(),
+          role: '추가 대사 씬',
+          duration: 8,
+          speaker: '시어머니',
+          voiceProfile: 'senior-female',
+          emotion: '따뜻하고 차분하게',
+          subtitle: '등장인물이 직접 말하는 대사를\n여기에 입력해 주세요.',
+          motion: 'zoom-in',
+          transition: 'fade',
+          assetId: BUILTIN_ASSETS[assetIdx].id,
+          prompt: 'Cinematic Korean drama still, warm emotional lighting, 9:16 vertical',
+          customImageSrc: null,
+          customVideoSrc: null,
+          customVideoName: '',
+          flowMode: 'Ingredients to Video',
+          flowCamera: 'Slow Push-In',
+          flowAudioCue: 'Warm Korean drama ambient room tone'
+        });
+        state.selectedSceneIndex = state.scenes.length - 1;
+        renderFlowPanel();
+        renderTimelineAndScenes();
+        showToast('새 씬이 타임라인에 추가되었습니다.', 'success');
+      });
+
+      document.getElementById('btn-scene-up').addEventListener('click', () => {
+        const i = state.selectedSceneIndex;
+        if (i <= 0) return;
+        [state.scenes[i - 1], state.scenes[i]] = [state.scenes[i], state.scenes[i - 1]];
+        state.selectedSceneIndex = i - 1;
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+      });
+
+      document.getElementById('btn-scene-down').addEventListener('click', () => {
+        const i = state.selectedSceneIndex;
+        if (i >= state.scenes.length - 1) return;
+        [state.scenes[i + 1], state.scenes[i]] = [state.scenes[i], state.scenes[i + 1]];
+        state.selectedSceneIndex = i + 1;
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+      });
+
+      document.getElementById('btn-scene-dup').addEventListener('click', () => {
+        const sc = state.scenes[state.selectedSceneIndex];
+        if (!sc) return;
+        const copy = { ...sc, id: 'sc_dup_' + Date.now(), role: sc.role + ' (복사)' };
+        state.scenes.splice(state.selectedSceneIndex + 1, 0, copy);
+        state.selectedSceneIndex += 1;
+        renderTimelineAndScenes();
+        showToast('현재 씬을 복제했습니다.');
+      });
+
+      document.getElementById('btn-scene-del').addEventListener('click', () => {
+        if (state.scenes.length <= 1) {
+          showToast('최소 1개 이상의 씬이 필요합니다.', 'error');
+          return;
+        }
+        state.scenes.splice(state.selectedSceneIndex, 1);
+        state.selectedSceneIndex = Math.max(0, state.selectedSceneIndex - 1);
+        state.currentTime = 0;
+        renderTimelineAndScenes();
+        renderCanvasFrame(0);
+        showToast('선택한 씬을 삭제했습니다.');
+      });
+
+      // Preview Controls
+      document.getElementById('btn-toggle-play').addEventListener('click', () => {
+        if (state.isPlaying) {
+          stopPlayback();
+        } else {
+          startPlayback(false);
+        }
+      });
+
+      document.getElementById('btn-reset-play').addEventListener('click', () => {
+        stopPlayback();
+        state.currentTime = 0;
+        renderCanvasFrame(0);
+      });
+
+      document.getElementById('preview-scrubber').addEventListener('input', (e) => {
+        const pct = Number(e.target.value) / 100;
+        state.currentTime = pct * getTotalDuration();
+        renderCanvasFrame(state.currentTime);
+      });
+
+      document.getElementById('btn-render-video').addEventListener('click', startVideoRendering);
+      document.getElementById('btn-export-video-tab').addEventListener('click', startVideoRendering);
+
+      // Export Tab Controls
+      document.getElementById('btn-export-srt').addEventListener('click', () => {
+        downloadFile('senior_shorts_subtitles.srt', buildSRTContent(), 'text/plain;charset=utf-8');
+        showToast('SRT 자막 파일이 다운로드되었습니다.', 'success');
+      });
+
+      document.getElementById('btn-export-script').addEventListener('click', () => {
+        downloadFile('senior_shorts_plan_and_prompts.txt', buildScriptSheet(), 'text/plain;charset=utf-8');
+        showToast('기획안·대본·프롬프트 시트가 다운로드되었습니다.', 'success');
+      });
+
+      document.getElementById('btn-export-python').addEventListener('click', () => {
+        downloadFile('auto_render_senior_shorts.py', buildPythonAutomationScript(), 'text/x-python;charset=utf-8');
+        showToast('로컬 자동화 Python 스크립트가 다운로드되었습니다.', 'success');
+      });
+
+      document.querySelectorAll('.codeview-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeCodeView = btn.dataset.codeview;
+          renderCodeView();
+        });
+      });
+
+      document.getElementById('btn-copy-codeview').addEventListener('click', () => {
+        const text = document.getElementById('codeview-content').textContent;
+        copyText(text, '코드/자막 내용이 복사되었습니다.');
+      });
+
+      // Project JSON Save & Load
+      document.getElementById('btn-save-project').addEventListener('click', () => {
+        const payload = {
+          genreId: state.genreId,
+          topic: state.topic,
+          channelName: state.channelName,
+          tone: state.tone,
+          ageGroup: state.ageGroup,
+          targetDuration: state.targetDuration,
+          hooks: state.hooks,
+          selectedHookIndex: state.selectedHookIndex,
+          hashtags: state.hashtags,
+          pinnedComment: state.pinnedComment,
+          subtitleStyle: state.subtitleStyle,
+          fontSize: state.fontSize,
+          showTopBanner: state.showTopBanner,
+          bannerText: state.bannerText,
+          bgmMode: state.bgmMode,
+          ttsEnabled: state.ttsEnabled,
+          ttsRate: state.ttsRate,
+          scenes: state.scenes
+        };
+        downloadFile('senior_drama_project.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+        showToast('현재 프로젝트 설정이 JSON 파일로 저장되었습니다.', 'success');
+      });
+
+      document.getElementById('input-load-project').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.scenes) || data.scenes.length === 0) {
+              throw new Error('Invalid scenes');
+            }
+            Object.assign(state, data);
+            state.selectedSceneIndex = 0;
+            state.currentTime = 0;
+            stopPlayback();
+            syncAllUI();
+            showToast('프로젝트 파일을 성공적으로 불러왔습니다.', 'success');
+          } catch (err) {
+            showToast('올바른 프로젝트 JSON 파일이 아닙니다.', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+    }
+
+    // =========================================================================
+    // 12B. FLOW AUTO-GENERATION & AUTO-IMPORT HELPERS
+    // =========================================================================
+    function updateAutoGenProgress(msg, pct) {
+      const wrap = document.getElementById('auto-gen-progress-wrap');
+      wrap.classList.remove('hidden');
+      wrap.classList.add('flex');
+      document.getElementById('auto-gen-progress-text').textContent = msg;
+      document.getElementById('auto-gen-progress-pct').textContent = `${pct}%`;
+      document.getElementById('auto-gen-progress-bar').style.width = `${pct}%`;
+    }
+
+    async function synthesizeDemoSceneVideo(scene) {
+      const off = document.createElement('canvas');
+      off.width = 360;
+      off.height = 640;
+      const octx = off.getContext('2d');
+      const img = loadImage(getSceneImageSrc(scene));
+      if (img && !img.complete) {
+        await new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 1200); });
+      }
+      if (typeof MediaRecorder === 'undefined' || !off.captureStream) {
+        return null;
+      }
+      const stream = off.captureStream(24);
+      const chunks = [];
+      const demoMime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/mp4'))
+        ? 'video/mp4'
+        : ((MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/webm;codecs=vp8')) ? 'video/webm;codecs=vp8' : '');
+      let rec;
+      try {
+        rec = demoMime ? new MediaRecorder(stream, { mimeType: demoMime }) : new MediaRecorder(stream);
+      } catch (e) {
+        rec = new MediaRecorder(stream);
+      }
+      rec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      const donePromise = new Promise(resolve => {
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: demoMime.includes('mp4') ? 'video/mp4' : 'video/webm' });
+          resolve(URL.createObjectURL(blob));
+        };
+      });
+      rec.start(100);
+      const totalFrames = 36;
+      for (let f = 0; f < totalFrames; f++) {
+        const p = f / totalFrames;
+        octx.fillStyle = '#0f172a';
+        octx.fillRect(0, 0, off.width, off.height);
+        if (img && img.naturalWidth > 0) {
+          const baseScale = Math.max(off.width / img.naturalWidth, off.height / img.naturalHeight);
+          const zoom = scene.motion === 'zoom-out' ? (1.12 - p * 0.12) : (1.0 + p * 0.12);
+          const dw = img.naturalWidth * baseScale * zoom;
+          const dh = img.naturalHeight * baseScale * zoom;
+          const dx = (off.width - dw) / 2;
+          const dy = (off.height - dh) / 2;
+          octx.drawImage(img, dx, dy, dw, dh);
+        }
+        await new Promise(r => setTimeout(r, 38));
+      }
+      rec.stop();
+      return donePromise;
+    }
+
+    async function autoGenerateSceneClip(idx, silent = false) {
+      const sc = state.scenes[idx];
+      if (!sc) return;
+      const apiKey = (document.getElementById('input-gemini-key').value || '').trim();
+      const model = document.getElementById('select-api-model').value || 'gemini-omni-1.2-flash';
+      const prompt = buildFlowVeoPrompt(sc);
+
+      if (apiKey) {
+        try {
+          updateAutoGenProgress(`씬 ${idx + 1}: Gemini API (${model}) 영상 생성 요청 전송 중...`, 20);
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:predictLongRunning?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              instances: [{ prompt }],
+              parameters: { aspectRatio: '9:16', durationSeconds: Math.min(8, Math.max(4, sc.duration)) }
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error((data && data.error && data.error.message) || `API 오류 (${res.status})`);
+          }
+          if (data && data.name) {
+            let op = data;
+            let tries = 0;
+            while (!op.done && tries < 30) {
+              tries++;
+              updateAutoGenProgress(`씬 ${idx + 1}: 클라우드 영상 렌더링 대기 중 (${tries * 5}초)...`, Math.min(90, 25 + tries * 3));
+              await new Promise(r => setTimeout(r, 5000));
+              const pollRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${op.name}?key=${encodeURIComponent(apiKey)}`);
+              op = await pollRes.json();
+            }
+            const uri = op?.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri
+              || op?.response?.generatedVideos?.[0]?.video?.uri;
+            if (uri) {
+              const dlUrl = uri.includes('?') ? `${uri}&key=${encodeURIComponent(apiKey)}` : `${uri}?key=${encodeURIComponent(apiKey)}`;
+              const vidRes = await fetch(dlUrl);
+              const blob = await vidRes.blob();
+              const objUrl = URL.createObjectURL(blob);
+              sc.customVideoSrc = objUrl;
+              sc.customVideoName = `api_scene_${idx + 1}.mp4`;
+              loadVideo(objUrl);
+              renderFlowPanel();
+              renderTimelineAndScenes();
+              renderCanvasFrame(state.currentTime);
+              if (!silent) showToast(`씬 ${idx + 1} AI 영상이 생성되어 자동 연결되었습니다!`, 'success');
+              return;
+            }
+          }
+          throw new Error('영상 파일 URI를 응답에서 찾지 못했습니다.');
+        } catch (err) {
+          updateAutoGenProgress(`씬 ${idx + 1} API 호출 안내: ${err.message} (테스트 모션 클립으로 대체 연결)`, 100);
+          if (!silent) showToast(`API 응답 오류: ${err.message} — 테스트용 모션 클립으로 대체 생성합니다.`, 'error');
+        }
+      }
+
+      if (!silent) updateAutoGenProgress(`씬 ${idx + 1}: 9:16 모션 클립 생성 및 자동 연결 중...`, 55);
+      const demoUrl = await synthesizeDemoSceneVideo(sc);
+      if (demoUrl) {
+        sc.customVideoSrc = demoUrl;
+        sc.customVideoName = `flow_demo_scene_${idx + 1}.webm`;
+        loadVideo(demoUrl);
+        renderFlowPanel();
+        renderTimelineAndScenes();
+        renderCanvasFrame(state.currentTime);
+        if (!silent) {
+          updateAutoGenProgress(`씬 ${idx + 1} 자동 생성 및 연결 완료! (실제 Flow 자동화는 아래 봇 스크립트 또는 API 키 사용)`, 100);
+          showToast(`씬 ${idx + 1} 자동 생성 테스트 클립이 타임라인에 연결되었습니다.`, 'success');
+        }
+      }
+    }
+
+    function buildFlowPlaywrightBotScript() {
+      const ingredients = FLOW_INGREDIENTS_BY_GENRE[state.genreId] || FLOW_INGREDIENTS_BY_GENRE['family-twist'];
+      const payload = JSON.stringify({
+        title: state.bannerText,
+        channel: state.channelName,
+        ingredients,
+        scenes: state.scenes.map((sc, i) => ({
+          scene_number: i + 1,
+          role: sc.role,
+          speaker: sc.speaker || '주인공',
+          duration: sc.duration,
+          flow_mode: sc.flowMode || 'Ingredients to Video',
+          prompt: buildFlowVeoPrompt(sc),
+          output_file: `flow_clips/flow_scene_${i + 1}.mp4`
+        }))
+      }, null, 2);
+
+      return [
+        '#!/usr/bin/env python3',
+        '# Google Flow (https://flow.google.com/) 브라우저 자동 영상 생성 및 다운로드 봇',
+        '# 사전 설치: pip install playwright && playwright install chromium',
+        'import json, os, time',
+        'from playwright.sync_api import sync_playwright',
+        '',
+        'PROJECT = ' + payload,
+        '',
+        'def main():',
+        '    os.makedirs("flow_clips", exist_ok=True)',
+        '    user_data_dir = os.path.abspath("./flow_chrome_profile")',
+        '    with sync_playwright() as p:',
+        '        context = p.chromium.launch_persistent_context(',
+        '            user_data_dir=user_data_dir,',
+        '            headless=False,',
+        '            accept_downloads=True,',
+        '            viewport={"width": 1440, "height": 900}',
+        '        )',
+        '        page = context.pages[0] if context.pages else context.new_page()',
+        '        page.goto("https://flow.google.com/", wait_until="domcontentloaded")',
+        '        print("\\n[안내] Google Flow에 로그인한 뒤 새 프로젝트를 열어주세요.")',
+        '        for ing in PROJECT["ingredients"]:',
+        '            print("  - 재료:", ing["name"], "=>", ing["prompt"])',
+        '        input("\\n프로젝트 화면이 준비되면 Enter 키를 눌러 자동 생성을 시작하세요...")',
+        '        for sc in PROJECT["scenes"]:',
+        '            num = sc["scene_number"]',
+        '            prompt = sc["prompt"]',
+        '            out_path = sc["output_file"]',
+        '            print(f"\\n[씬 {num}] 프롬프트 자동 입력 중 ({sc[\'speaker\']})")',
+        '            box = page.locator("textarea, [contenteditable=\'true\']").first',
+        '            box.wait_for(state="visible", timeout=20000)',
+        '            box.click()',
+        '            box.fill(prompt)',
+        '            time.sleep(0.6)',
+        '            gen_btn = page.locator("button:has-text(\'Generate\'), button:has-text(\'생성\')").first',
+        '            if gen_btn.count() > 0 and gen_btn.is_enabled():',
+        '                gen_btn.click()',
+        '            else:',
+        '                box.press("Enter")',
+        '            print(f"[씬 {num}] Flow 영상 생성 및 다운로드 대기 중...")',
+        '            try:',
+        '                with page.expect_download(timeout=240000) as dl_info:',
+        '                    dl_btn = page.locator("button:has-text(\'Download\'), button:has-text(\'다운로드\'), a[download]").last',
+        '                    dl_btn.wait_for(state="visible", timeout=210000)',
+        '                    dl_btn.click()',
+        '                dl_info.value.save_as(out_path)',
+        '                print(f"[씬 {num}] 자동 저장 완료 -> {out_path}")',
+        '            except Exception as e:',
+        '                print(f"[씬 {num}] 자동 다운로드 대기 초과({e}). 수동으로 {out_path}에 저장 후 Enter를 누르세요.")',
+        '                input("다음 씬으로 계속하려면 Enter...")',
+        '        print("\\n완료! 스튜디오 [2. Google Flow 연동] -> [Flow 출력 폴더 자동 가져오기]로 flow_clips 폴더를 선택하세요.")',
+        '        context.close()',
+        '',
+        'if __name__ == "__main__":',
+        '    main()'
+      ].join('\n');
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide && window.lucide.createIcons) {
+        window.lucide.createIcons();
+      }
+      // Enable folder picker on desktop browsers while keeping iPad Chrome multi-file picker compatible
+      const folderInput = document.getElementById('input-flow-folder');
+      if (folderInput && !isIPadOrIOS()) {
+        folderInput.setAttribute('webkitdirectory', '');
+        folderInput.setAttribute('directory', '');
+      } else if (isIPadOrIOS()) {
+        const lbl = document.getElementById('label-flow-folder');
+        if (lbl) lbl.textContent = '아이패드 파일에서 Flow 영상 여러 개 선택';
+      }
+      restoreStateFromLocal();
+      preloadAllAssets();
+      bindEvents();
+      syncAllUI();
+    });
+  </script>
+</body>
+</html>
